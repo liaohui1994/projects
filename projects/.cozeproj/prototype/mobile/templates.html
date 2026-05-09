@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #3D2D80;
+      --color-on-primary:           #ffffff;
+      --color-secondary:            #69E7FF;
+      --color-secondary-container:  #1A4A5C;
+      --color-on-secondary:         #003344;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface:                    rgba(255,255,255,0.03);
+      --color-surface-container-lowest:   #070A14;
+      --color-surface-container:          rgba(255,255,255,0.05);
+      --color-surface-container-low:      rgba(255,255,255,0.03);
+      --color-surface-container-high:     rgba(255,255,255,0.08);
+      --color-surface-container-highest:  rgba(255,255,255,0.12);
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B6B;
+      --color-warning:  #FFB84D;
+      --color-info:     #69E7FF;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.5rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 24px rgba(124,92,255,0.08), 0 1px 2px rgba(0,0,0,0.3);
+      --shadow-float:  0 8px 32px rgba(124,92,255,0.12), 0 2px 8px rgba(0,0,0,0.4);
+      --shadow-dialog: 0 20px 60px rgba(0,0,0,0.5);
+      /* === 字体 === */
+      --font-sans: "Inter", "SF Pro Display", "Manrope", system-ui, -apple-system, "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, -apple-system, "Noto Sans SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-card {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    /* 发光效果 */
+    .glow-primary {
+      box-shadow: 0 0 20px rgba(124,92,255,0.3), 0 0 40px rgba(124,92,255,0.1);
+    }
+    .glow-secondary {
+      box-shadow: 0 0 20px rgba(105,231,255,0.3), 0 0 40px rgba(105,231,255,0.1);
+    }
+    /* 渐变背景 */
+    .gradient-bg {
+      background: linear-gradient(135deg, #070A14 0%, #0D1528 50%, #070A14 100%);
+    }
+    /* 状态标签发光 */
+    .status-glow-success {
+      box-shadow: 0 0 8px rgba(98,250,211,0.4);
+    }
+    .status-glow-warning {
+      box-shadow: 0 0 8px rgba(255,184,77,0.4);
+    }
+    .status-glow-error {
+      box-shadow: 0 0 8px rgba(255,107,107,0.4);
+    }
+    /* 滚动条样式 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+    }
+    /* Tab 切换动画 */
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    .tab-content.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* 模板卡片悬停效果 */
+    .template-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .template-card:active {
+      transform: scale(0.98);
+    }
+    /* 模态框动画 */
+    .modal-overlay {
+      transition: opacity 0.3s ease;
+    }
+    .modal-content {
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    .modal-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .modal-hidden .modal-content {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans gradient-bg">
+
+  <!-- @nav:start 导航组件 -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-outline-variant
+              flex justify-around items-center h-14 pb-[env(safe-area-inset-bottom)]">
+    <a href="#" id="nav-home" class="flex flex-col items-center gap-0.5 px-4 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="home" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">首页</span>
+    </a>
+    <a href="#" id="nav-rules" class="flex flex-col items-center gap-0.5 px-4 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="scroll-text" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">规则</span>
+    </a>
+    <a href="#" id="nav-templates" class="flex flex-col items-center gap-0.5 px-4 py-1.5 text-primary"
+       aria-current="page">
+      <i data-lucide="file-text" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">模板</span>
+    </a>
+    <a href="#" id="nav-statistics" class="flex flex-col items-center gap-0.5 px-4 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">统计</span>
+    </a>
+    <a href="#" id="nav-settings" class="flex flex-col items-center gap-0.5 px-4 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="settings" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">设置</span>
+    </a>
+  </nav>
+  <!-- @nav:end 导航组件 -->
+
+  <main class="flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <!-- @main-content:start -->
+    
+    <!-- 页面标题 -->
+    <header class="sticky top-0 z-30 bg-background/80 backdrop-blur-lg px-4 pt-4 pb-3">
+      <h1 class="text-xl font-bold text-on-surface">模板中心</h1>
+      <p class="text-sm text-on-surface-variant mt-1">选择合适的回复模板</p>
+    </header>
+
+    <!-- 分类 Tab 切换 -->
+    <div class="px-4 mb-4">
+      <div class="flex gap-2 overflow-x-auto pb-2 scrollbar-hide" id="category-tabs">
+        <button class="tab-btn active flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all
+                       bg-primary text-on-primary" data-category="faq">
+          常见问题
+        </button>
+        <button class="tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all
+                       bg-surface-container text-on-surface-variant hover:bg-surface-container-high" data-category="welcome">
+          欢迎语
+        </button>
+        <button class="tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all
+                       bg-surface-container text-on-surface-variant hover:bg-surface-container-high" data-category="worktime">
+          工作时间
+        </button>
+        <button class="tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all
+                       bg-surface-container text-on-surface-variant hover:bg-surface-container-high" data-category="holiday">
+          节假日
+        </button>
+        <button class="tab-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all
+                       bg-surface-container text-on-surface-variant hover:bg-surface-container-high" data-category="custom">
+          自定义
+        </button>
+      </div>
+    </div>
+
+    <!-- 常见问题解答（FAQ） -->
+    <div class="tab-content active" id="content-faq">
+      <!-- 模板卡片-问题1 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="faq-1">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">订单配送问题</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-info/15 text-info">物流咨询</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          您好，您的订单正在配送中，预计送达时间为XX:XX。如有延迟请耐心等待，感谢您的理解。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+            <span>支持私聊</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-问题2 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="faq-2">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">退款政策说明</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning/15 text-warning">退款咨询</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          您好，关于退款事宜：订单未发货可在24小时内申请全额退款；已发货需扣除运费后退款。预计1-3个工作日到账。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+            <span>支持私聊</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-问题3 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="faq-3">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">会员权益查询</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success/15 text-success">会员专属</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          尊敬的用户，您的会员权益包括：专属折扣、生日礼包、优先发货等。详情请查看"我的-会员中心"。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            <span>VIP专属</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-问题4 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="faq-4">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">商品咨询回复</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/15 text-primary">商品咨询</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          您好，感谢您的咨询！该商品采用优质材质，支持7天无理由退换。如有其他问题，欢迎随时提问~
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+            <span>支持私聊</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-问题5 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="faq-5">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">发票开具说明</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-secondary/15 text-secondary">财务相关</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          您好，发票将在确认收货后7个工作日内开具并发送至您的邮箱。普票/专票均可开具，详情请联系客服。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+            <span>支持群聊</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 欢迎语模板 -->
+    <div class="tab-content" id="content-welcome">
+      <!-- 模板卡片-欢迎语1 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="welcome-1">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">标准欢迎语</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/15 text-primary">通用</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          🌟 欢迎来到我们的线上店铺！很高兴为您服务。请问有什么可以帮助您的吗？
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>首次接待</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-欢迎语2 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="welcome-2">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">热情招呼</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning/15 text-warning">高热情</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          🎉 亲，欢迎光临！小二在此恭候多时啦～今日新品上架，限时优惠中，快来看看吧！
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+            <span>情感化</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-欢迎语3 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="welcome-3">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">专业客服</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-info/15 text-info">商务</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          您好，感谢您的咨询。本店专业客服团队随时为您服务，请描述您的问题，我们会尽快为您解答。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="briefcase" class="w-3.5 h-3.5"></i>
+            <span>企业形象</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-欢迎语4 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="welcome-4">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">夜间静默</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-on-surface-variant/15 text-on-surface-variant">特殊时段</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          🌙 您好，当前为非工作时间。您的留言已收到，我们将在明天上午9:00后第一时间回复您。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+            <span>非工作时</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 工作时间回复 -->
+    <div class="tab-content" id="content-worktime">
+      <!-- 模板卡片-工作时间1 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="worktime-1">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">工作时间说明</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success/15 text-success">常规</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          您好，我们的工作时间为周一至周五 9:00-18:00，周末休息。紧急问题请拨打客服热线。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+            <span>工作日专用</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-工作时间2 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="worktime-2">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">午休时段回复</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning/15 text-warning">午休</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          您好，现在是午休时间（12:00-13:30），客服稍后返回。请您稍作等待，感谢您的理解~
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="coffee" class="w-3.5 h-3.5"></i>
+            <span>午休专用</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-工作时间3 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="worktime-3">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">即将下班提示</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/15 text-primary">提醒</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          您好，即将到下班时间（17:30），如有问题未解决，请留下您的联系方式，我们明天优先处理。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="sunset" class="w-3.5 h-3.5"></i>
+            <span>下班提醒</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-工作时间4 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="worktime-4">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">7×24小时服务</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-info/15 text-info">全天候</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          💬 您好，本店提供7×24小时在线服务！人工客服工作时间 8:00-22:00，其他时间智能助手为您服务。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+            <span>全天候</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 节假日自动回复 -->
+    <div class="tab-content" id="content-holiday">
+      <!-- 模板卡片-节假日1 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="holiday-1">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">春节假期通知</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-error/15 text-error">假期</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          🧧 新春佳节来临，本店将于2月9日-2月17日暂停发货和客服服务。2月18日起恢复正常，感谢您的支持！
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+            <span>法定节假日</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-节假日2 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="holiday-2">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">国庆节放假</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning/15 text-warning">长假</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          🇨🇳 喜迎国庆，10月1日-10月7日放假期间订单将于10月8日起陆续发出。祝你节日快乐！
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+            <span>黄金周</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-节假日3 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="holiday-3">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">清明节哀思</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-on-surface-variant/15 text-on-surface-variant">传统节日</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          🌿 清明时节，4月4日-4月6日放假。缅怀先人，珍惜当下。节日期间订单顺延至4月7日发出。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="tree-pine" class="w-3.5 h-3.5"></i>
+            <span>传统节日</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-节假日4 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="holiday-4">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">双十一促销</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/15 text-primary">促销</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          🎊 双十一活动期间咨询量较大，回复可能有所延迟，请耐心等待。付款后48小时内发货，感谢理解！
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
+            <span>大型促销</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-节假日5 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="holiday-5">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">元旦新年</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success/15 text-success">新年</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          🎆 新年快乐！1月1日放假一天，订单将于1月2日起发出。祝您新的一年万事如意！
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="party-popper" class="w-3.5 h-3.5"></i>
+            <span>新年特惠</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 自定义模板 -->
+    <div class="tab-content" id="content-custom">
+      <!-- 模板卡片-自定义1 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="custom-1">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">感谢好评回复</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success/15 text-success">好评感谢</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          🌟 感谢您的好评！您的认可是我们最大的动力。欢迎下次再来，祝您生活愉快！
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="star" class="w-3.5 h-3.5"></i>
+            <span>用户维护</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-自定义2 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="custom-2">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">差评安抚回复</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning/15 text-warning">危机处理</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          非常抱歉给您带来不好的体验。您的问题我们已经记录，会尽快核实处理。请留下您的订单号和联系方式。
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="heart-handshake" class="w-3.5 h-3.5"></i>
+            <span>用户挽留</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-自定义3 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="custom-3">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">发货提醒</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-info/15 text-info">物流</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          📦 您的订单已发货！快递单号：XXX，物流公司：XX速运。预计3-5天送达，请注意查收哦~
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="package" class="w-3.5 h-3.5"></i>
+            <span>物流通知</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-自定义4 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="custom-4">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">限时优惠邀请</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/15 text-primary">营销</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          🎁 专属优惠：使用优惠券【VIP20】可享8折优惠！仅限今日，点击领取 → [立即使用]
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
+            <span>营销推广</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+
+      <!-- 模板卡片-自定义5 -->
+      <div class="template-card glass-card rounded-xl mx-4 mb-3 p-4 cursor-pointer" data-template="custom-5">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 class="text-base font-semibold text-on-surface">老客回购邀请</h3>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-secondary/15 text-secondary">召回</span>
+        </div>
+        <p class="text-sm text-on-surface-variant line-clamp-2 mb-3">
+          亲，好久不见！我们上新品啦~您之前购买的商品正在促销，回购可享专属折扣，点击查看 →
+        </p>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            <span>用户召回</span>
+          </div>
+          <span class="text-xs text-on-surface-variant/60">点击预览</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <!-- 模板预览模态框 -->
+  <div id="template-modal" class="modal-overlay fixed inset-0 bg-black/60 z-50 flex items-end modal-hidden">
+    <div class="modal-content bg-surface rounded-t-2xl w-full max-h-[75vh] overflow-y-auto p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <!-- 模态框头部 -->
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="modal-title" class="text-lg font-bold text-on-surface">模板预览</h2>
+        <button id="modal-close" class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      
+      <!-- 适用场景标签 -->
+      <div class="mb-4">
+        <span id="modal-tag" class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-primary/15 text-primary">通用</span>
+      </div>
+      
+      <!-- 完整内容预览 -->
+      <div class="bg-surface-container rounded-xl p-4 mb-6">
+        <p id="modal-content" class="text-base text-on-surface leading-relaxed whitespace-pre-wrap">模板内容...</p>
+      </div>
+      
+      <!-- 适用说明 -->
+      <div class="mb-6">
+        <h3 class="text-sm font-semibold text-on-surface mb-2">适用场景</h3>
+        <p id="modal-scenario" class="text-sm text-on-surface-variant">适用于xxx场景</p>
+      </div>
+      
+      <!-- 操作按钮 -->
+      <div class="flex gap-3">
+        <button id="btn-copy" class="flex-1 bg-surface-container text-on-surface-variant py-3.5 rounded-xl text-base font-semibold
+                       hover:bg-surface-container-high active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2">
+          <i data-lucide="copy" class="w-5 h-5"></i>
+          复制模板
+        </button>
+        <button id="btn-use" class="flex-1 bg-primary text-on-primary py-3.5 rounded-xl text-base font-semibold
+                       hover:opacity-90 active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2">
+          <i data-lucide="check" class="w-5 h-5"></i>
+          使用模板
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 导航函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+
+    // 模板数据（硬编码）
+    var templateData = {
+      'faq-1': {
+        title: '订单配送问题',
+        tag: '物流咨询',
+        tagClass: 'bg-info/15 text-info',
+        content: '您好，您的订单正在配送中，预计送达时间为今晚8点前。如有延迟请耐心等待，感谢您的理解。\n\n如需实时查询物流信息，请点击"查看物流"查看详细配送轨迹。如有紧急情况，可致电客服热线：400-XXX-XXXX。',
+        scenario: '当用户咨询订单配送进度、询问预计送达时间时使用'
+      },
+      'faq-2': {
+        title: '退款政策说明',
+        tag: '退款咨询',
+        tagClass: 'bg-warning/15 text-warning',
+        content: '您好，关于退款事宜请参考以下说明：\n\n1. 未发货订单：可在24小时内申请全额退款\n2. 已发货订单：需扣除运费后退款\n3. 已收货订单：7天内可申请无理由退换货\n\n预计退款到账时间：1-3个工作日内原路返回。',
+        scenario: '当用户咨询退款政策、退款进度或退换货流程时使用'
+      },
+      'faq-3': {
+        title: '会员权益查询',
+        tag: '会员专属',
+        tagClass: 'bg-success/15 text-success',
+        content: '尊敬的用户，您好！\n\n您的会员权益包括：\n• 专属折扣：全场商品9.5折起\n• 生日礼包：生日当月送专属优惠券\n• 优先发货：VIP订单优先处理\n• 专属客服：VIP用户专属服务通道\n• 积分加速：购物享双倍积分\n\n详情请查看"我的-会员中心"，如有疑问随时联系客服。',
+        scenario: '当会员用户咨询权益、使用方法或升级政策时使用'
+      },
+      'faq-4': {
+        title: '商品咨询回复',
+        tag: '商品咨询',
+        tagClass: 'bg-primary/15 text-primary',
+        content: '您好，感谢您的咨询！\n\n该商品采用优质[材质]制作，具有[特点1]、[特点2]等优势。\n\n我们提供：\n✓ 7天无理由退换货\n✓ 30天保价服务\n✓ 品质保证\n\n如有其他问题，欢迎随时提问~ 祝您购物愉快！',
+        scenario: '当用户咨询商品详情、材质、功能等问题时使用'
+      },
+      'faq-5': {
+        title: '发票开具说明',
+        tag: '财务相关',
+        tagClass: 'bg-secondary/15 text-secondary',
+        content: '您好，关于发票开具请参考以下说明：\n\n• 发票类型：支持开具普通发票和增值税专用发票\n• 开票时间：确认收货后7个工作日内开具\n• 发票格式：电子发票将发送至您绑定的邮箱\n• 发票内容：按实际商品明细开具\n\n如需开具专票，请联系客服提供企业资质。',
+        scenario: '当用户咨询发票开具、补开、更换等问题时使用'
+      },
+      'welcome-1': {
+        title: '标准欢迎语',
+        tag: '通用',
+        tagClass: 'bg-primary/15 text-primary',
+        content: '🌟 欢迎来到我们的线上店铺！\n\n很高兴为您服务。我是您的专属客服小助手，有什么可以帮助您的吗？\n\n您可以：\n• 咨询商品信息\n• 查询订单状态\n• 了解售后服务\n\n请随时告诉我您的需求~',
+        scenario: '作为首次接待的通用欢迎语，适用于大部分客服场景'
+      },
+      'welcome-2': {
+        title: '热情招呼',
+        tag: '高热情',
+        tagClass: 'bg-warning/15 text-warning',
+        content: '🎉 亲，欢迎光临！\n\n小二在此恭候多时啦~ 您来得正是时候！\n\n✨ 今日新品上架，快来看看吧\n🎁 限时优惠活动进行中\n🚚 全场包邮送到家\n\n请问有什么可以帮到您的呢？点击查看更多优惠',
+        scenario: '适用于追求热情服务风格、以亲和新手买家为主的店铺'
+      },
+      'welcome-3': {
+        title: '专业客服',
+        tag: '商务',
+        tagClass: 'bg-info/15 text-info',
+        content: '您好，感谢您的咨询。\n\n本店专业客服团队随时为您服务。我们的工作时间：周一至周五 9:00-18:00。\n\n请描述您的问题或需求，我们会尽快为您解答。对于复杂问题，我们会在了解详情后48小时内给出专业回复。\n\n请问有什么可以帮助您的？',
+        scenario: '适用于企业店铺、强调专业服务形象的场景'
+      },
+      'welcome-4': {
+        title: '夜间静默',
+        tag: '特殊时段',
+        tagClass: 'bg-on-surface-variant/15 text-on-surface-variant',
+        content: '🌙 您好，当前为非工作时间。\n\n您的留言已收到，我们会认真对待每一位客户。\n\n⏰ 我们将在明天上午 9:00 上班后第一时间回复您\n📧 如有紧急问题，可发送邮件至：support@example.com\n\n感谢您的耐心等待，祝您晚安！',
+        scenario: '用于非工作时间自动回复，设置在客服下班后自动发送'
+      },
+      'worktime-1': {
+        title: '工作时间说明',
+        tag: '常规',
+        tagClass: 'bg-success/15 text-success',
+        content: '您好，我们的服务时间安排如下：\n\n🕘 工作时间\n周一至周五：9:00 - 18:00\n周六：10:00 - 16:00\n\n📅 休息时间\n周六16:00后至周一9:00\n法定节假日\n\n💬 非工作时间您可留言，我们会在上班后第一时间处理。\n📞 紧急问题请拨打客服热线：400-XXX-XXXX',
+        scenario: '用于告知用户客服工作时间，设置在非工作时段的自动回复'
+      },
+      'worktime-2': {
+        title: '午休时段回复',
+        tag: '午休',
+        tagClass: 'bg-warning/15 text-warning',
+        content: '您好~ ☕\n\n现在是午休时间 12:00 - 13:30，客服小二正在用餐休息中。\n\n🍜 请您稍作等待，13:30 后我们会立即返回为您服务！\n\n如果您的问题比较紧急，可以：\n• 拨打热线：400-XXX-XXXX\n• 查看帮助中心常见问题\n\n感谢您的理解~',
+        scenario: '用于午休时段的自动回复，在12:00-13:30期间发送'
+      },
+      'worktime-3': {
+        title: '即将下班提示',
+        tag: '下班提醒',
+        tagClass: 'bg-primary/15 text-primary',
+        content: '您好~ 🌆\n\n现在是 17:30，我们即将结束今日工作。\n\n如有未解决的问题，建议您：\n• 留下联系方式（手机号/邮箱）\n• 详细描述您的问题\n\n我们会根据留言时间，优先处理您的需求，预计明天上午与您联系。\n\n感谢您的理解，祝您晚安！🌙',
+        scenario: '用于下班前的自动回复，在17:30后发送'
+      },
+      'worktime-4': {
+        title: '7×24小时服务',
+        tag: '全天候',
+        tagClass: 'bg-info/15 text-info',
+        content: '💬 您好，欢迎来到我们的店铺！\n\n本店提供 7×24 小时在线服务，随时为您解答！\n\n• 智能客服：24小时全年无休\n• 人工客服：8:00 - 22:00\n\n请详细描述您的问题，智能助手会尽力帮您解决，如需人工服务请说明"转人工"。\n\n请问有什么可以帮到您？',
+        scenario: '适用于提供24小时服务的大型店铺，可结合智能客服使用'
+      },
+      'holiday-1': {
+        title: '春节假期通知',
+        tag: '假期',
+        tagClass: 'bg-error/15 text-error',
+        content: '🧧 新春佳节来临，祝福各位用户新年快乐！\n\n本店假期安排如下：\n📅 放假时间：2月9日 - 2月17日\n🚚 暂停发货：2月8日后订单2月18日起陆续发出\n💬 暂停客服：2月9日 - 2月15日\n\n📦 2月16日起恢复发货\n💬 2月16日起恢复客服\n\n给您带来不便，敬请谅解！\n\n祝您蛇年大吉，万事如意！🎊',
+        scenario: '春节期间店铺休假通知，设置在假期前一周自动发送'
+      },
+      'holiday-2': {
+        title: '国庆节放假',
+        tag: '长假',
+        tagClass: 'bg-warning/15 text-warning',
+        content: '🇨🇳 喜迎国庆，共庆华诞！\n\n本店假期安排：\n📅 放假时间：10月1日 - 10月7日\n🚚 暂停发货：9月30日后订单10月8日起发出\n💬 客服响应：可能有所延迟\n\n⚠️ 温馨提示：活动期间订单量较大，发货可能稍有延迟，感谢理解！\n\n祝您节日快乐，出行愉快！🏖️',
+        scenario: '国庆黄金周假期通知，设置在节前自动发送'
+      },
+      'holiday-3': {
+        title: '清明节哀思',
+        tag: '传统节日',
+        tagClass: 'bg-on-surface-variant/15 text-on-surface-variant',
+        content: '🌿 清明时节雨纷纷，路上行人欲断魂。\n\n本店清明假期安排：\n📅 放假时间：4月4日 - 4月6日\n🚚 暂停发货：4月3日后订单4月7日起发出\n\n🌱 缅怀先人，珍惜当下\n☘️ 清明安康，平安顺遂\n\n节日期间订单顺延至4月7日发出，感谢您的理解。',
+        scenario: '清明节假期通知，语气应相对庄重'
+      },
+      'holiday-4': {
+        title: '双十一促销',
+        tag: '促销',
+        tagClass: 'bg-primary/15 text-primary',
+        content: '🎊 双十一全球狂欢节来啦！\n\n由于活动期间咨询量较大，回复可能有所延迟，请您耐心等待，感谢理解！\n\n📦 发货说明：\n活动期间付款订单，将于48小时内按付款顺序陆续发出，量大还请见谅~\n\n💡 温馨提示：\n• 错峰咨询响应更快\n• 查看"我的订单"了解发货进度\n\n祝您购物愉快，抢购顺利！🛒',
+        scenario: '双十一等大型促销活动期间的客服自动回复'
+      },
+      'holiday-5': {
+        title: '元旦新年',
+        tag: '新年',
+        tagClass: 'bg-success/15 text-success',
+        content: '🎆 迎接新年，祝福满满！\n\n本店元旦假期安排：\n📅 放假时间：1月1日（放假1天）\n🚚 暂停发货：12月31日后订单1月2日起发出\n\n🎉 感谢您过去一年的支持与信任！\n\n新的一年，新的开始。\n祝您新年快乐，万事如意！\n期待与您继续同行~ 🥰',
+        scenario: '元旦新年假期通知，温馨祝福风格'
+      },
+      'custom-1': {
+        title: '感谢好评回复',
+        tag: '好评感谢',
+        tagClass: 'bg-success/15 text-success',
+        content: '🌟 感谢您的好评！\n\n您的认可和肯定是对我们最大的鼓励！\n\n🙏 感谢您选择我们，我们会继续努力为您提供更优质的产品和服务！\n\n💝 温馨提示：\n• 邀请您加入会员，享受更多权益\n• 关注店铺，第一时间获取新品资讯\n\n欢迎下次再来，祝您生活愉快！✨',
+        scenario: '当用户给予好评后自动回复，激励用户再次购买'
+      },
+      'custom-2': {
+        title: '差评安抚回复',
+        tag: '危机处理',
+        tagClass: 'bg-warning/15 text-warning',
+        content: '尊敬的顾客，您好！\n\n非常抱歉给您带来不好的体验，您的不满意让我们深感愧疚。\n\n🙏 您的问题我们已经记录并反馈给相关部门，我们承诺：\n• 24小时内给出处理方案\n• 尽快核实具体情况\n• 妥善解决您的诉求\n\n请您提供：\n1. 订单编号\n2. 联系方式\n3. 具体问题描述\n\n我们会安排专人跟进处理，争取让您满意。再次致以深深的歉意！',
+        scenario: '当用户给予差评后第一时间安抚，展现负责任态度'
+      },
+      'custom-3': {
+        title: '发货提醒',
+        tag: '物流',
+        tagClass: 'bg-info/15 text-info',
+        content: '📦 您的订单已发货！\n\n订单编号：XXXXXXXXXXXX\n快递公司：XX速运\n快递单号：XXXXXXXXXXXXXXX\n\n🚚 预计送达时间：3-5天\n\n📍 您可以点击"查看物流"实时跟踪配送进度\n\n💡 温馨提示：\n• 请保持电话畅通，便于快递员联系\n• 收到包裹请先验货再签收\n• 如有问题请在24小时内联系我们\n\n祝您购物愉快！',
+        scenario: '订单发货后自动通知用户，包含物流信息'
+      },
+      'custom-4': {
+        title: '限时优惠邀请',
+        tag: '营销',
+        tagClass: 'bg-primary/15 text-primary',
+        content: '🎁 您好，专属优惠等您来领！\n\n✨ 您有一张专属优惠券待使用：\n• 优惠券码：VIP20\n• 优惠内容：全场商品8折\n• 有效期：仅限今日24:00前\n\n🛒 点击下方按钮立即使用：\n[立即使用优惠券]\n\n💝 温馨提示：\n• 部分特例商品除外\n• 不可与其他优惠叠加\n• 详情请见优惠券使用规则\n\n数量有限，先到先得！',
+        scenario: '向目标用户推送限时优惠活动，提升转化'
+      },
+      'custom-5': {
+        title: '老客回购邀请',
+        tag: '召回',
+        tagClass: 'bg-secondary/15 text-secondary',
+        content: '亲，好久不见！👋\n\n您有一段时间没来啦，我们想您了~\n\n🌟 您之前购买的商品正在促销中\n👀 新品上市，等您来逛\n🎁 回购可享专属折扣\n\n✨ 专属福利：\n回访用户可领取10元无门槛优惠券\n\n🛒 [去看看有什么新商品]\n\n感谢您一直以来的支持，期待与您再次相遇！',
+        scenario: '向长期未消费的老用户发送召回消息，提升复购率'
+      }
+    };
+
+    $(function() {
+      // Tab 切换功能
+      $('#category-tabs').on('click', '.tab-btn', function() {
+        var category = $(this).data('category');
+        
+        // 更新 Tab 按钮状态
+        $('.tab-btn').removeClass('active bg-primary text-on-primary').addClass('bg-surface-container text-on-surface-variant hover:bg-surface-container-high');
+        $(this).removeClass('bg-surface-container text-on-surface-variant hover:bg-surface-container-high').addClass('active bg-primary text-on-primary');
+        
+        // 切换内容区
+        $('.tab-content').removeClass('active');
+        $('#content-' + category).addClass('active');
+        
+        // 重新初始化图标
+        lucide.createIcons();
+      });
+
+      // 模板卡片点击 - 打开预览模态框
+      $(document).on('click', '.template-card', function() {
+        var templateId = $(this).data('template');
+        var data = templateData[templateId];
+        
+        if (data) {
+          $('#modal-title').text(data.title);
+          $('#modal-tag').text(data.tag).removeClass().addClass('inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ' + data.tagClass);
+          $('#modal-content').text(data.content);
+          $('#modal-scenario').text(data.scenario);
+          
+          // 显示模态框
+          $('#template-modal').removeClass('modal-hidden');
+          lucide.createIcons();
+        }
+      });
+
+      // 关闭模态框
+      $('#modal-close').on('click', function() {
+        $('#template-modal').addClass('modal-hidden');
+      });
+
+      // 点击遮罩关闭模态框
+      $('#template-modal').on('click', function(e) {
+        if (e.target === this) {
+          $(this).addClass('modal-hidden');
+        }
+      });
+
+      // 复制模板按钮
+      $('#btn-copy').on('click', function() {
+        var content = $('#modal-content').text();
+        // 复制功能 - 后续应调用剪贴板 API
+        console.log('复制模板内容:', content);
+        alert('模板已复制到剪贴板');
+      });
+
+      // 使用模板按钮
+      $('#btn-use').on('click', function() {
+        var title = $('#modal-title').text();
+        console.log('使用模板:', title);
+        alert('模板已应用');
+        $('#template-modal').addClass('modal-hidden');
+      });
+
+      // TabBar 导航
+      $('#nav-home').on('click', function(e) {
+        e.preventDefault();
+        navReset('home.html');
+      });
+      $('#nav-rules').on('click', function(e) {
+        e.preventDefault();
+        navReset('rules.html');
+      });
+      $('#nav-templates').on('click', function(e) {
+        e.preventDefault();
+        navReset('templates.html');
+      });
+      $('#nav-statistics').on('click', function(e) {
+        e.preventDefault();
+        navReset('statistics.html');
+      });
+      $('#nav-settings').on('click', function(e) {
+        e.preventDefault();
+        navReset('settings.html');
+      });
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

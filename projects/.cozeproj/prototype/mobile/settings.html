@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #3D2D80;
+      --color-on-primary:           #ffffff;
+      --color-secondary:            #69E7FF;
+      --color-secondary-container:  #1A4A5C;
+      --color-on-secondary:         #003344;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface:                    rgba(255,255,255,0.03);
+      --color-surface-container-lowest:   #070A14;
+      --color-surface-container:          rgba(255,255,255,0.05);
+      --color-surface-container-low:      rgba(255,255,255,0.03);
+      --color-surface-container-high:     rgba(255,255,255,0.08);
+      --color-surface-container-highest:  rgba(255,255,255,0.12);
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B6B;
+      --color-warning:  #FFB84D;
+      --color-info:     #69E7FF;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.5rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 24px rgba(124,92,255,0.08), 0 1px 2px rgba(0,0,0,0.3);
+      --shadow-float:  0 8px 32px rgba(124,92,255,0.12), 0 2px 8px rgba(0,0,0,0.4);
+      --shadow-dialog: 0 20px 60px rgba(0,0,0,0.5);
+      /* === 字体 === */
+      --font-sans: "Inter", "SF Pro Display", "Manrope", system-ui, -apple-system, "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, -apple-system, "Noto Sans SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-card {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    /* 发光效果 */
+    .glow-primary {
+      box-shadow: 0 0 20px rgba(124,92,255,0.3), 0 0 40px rgba(124,92,255,0.1);
+    }
+    .glow-secondary {
+      box-shadow: 0 0 20px rgba(105,231,255,0.3), 0 0 40px rgba(105,231,255,0.1);
+    }
+    /* 渐变背景 */
+    .gradient-bg {
+      background: linear-gradient(135deg, #070A14 0%, #0D1528 50%, #070A14 100%);
+    }
+    /* 状态标签发光 */
+    .status-glow-success {
+      box-shadow: 0 0 8px rgba(98,250,211,0.4);
+    }
+    .status-glow-warning {
+      box-shadow: 0 0 8px rgba(255,184,77,0.4);
+    }
+    .status-glow-error {
+      box-shadow: 0 0 8px rgba(255,107,107,0.4);
+    }
+    /* 滚动条样式 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+    }
+    /* Toggle Switch 开关样式 */
+    .toggle-switch {
+      position: relative;
+      width: 51px;
+      height: 31px;
+      appearance: none;
+      -webkit-appearance: none;
+      background: rgba(255,255,255,0.15);
+      border-radius: 15.5px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+    .toggle-switch::before {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 27px;
+      height: 27px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: transform 0.3s ease;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    .toggle-switch:checked {
+      background: var(--color-primary);
+    }
+    .toggle-switch:checked::before {
+      transform: translateX(20px);
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans gradient-bg">
+
+  <!-- 顶部 Header -->
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4">
+    <button id="btn-back" class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full
+                   hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="arrow-left" class="w-5 h-5"></i>
+    </button>
+    <h1 class="text-base font-semibold text-on-surface">个人设置</h1>
+    <div class="w-10 h-10"></div>
+  </header>
+
+  <main class="flex-1 overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <!-- @main-content:start -->
+    
+    <!-- 账号信息卡片 -->
+    <div class="mx-4 mt-4 mb-6">
+      <div class="bg-surface rounded-2xl p-5 shadow-card">
+        <div class="flex items-center gap-4">
+          <!-- 头像 -->
+          <div class="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center flex-shrink-0">
+            <span class="text-2xl font-bold text-primary">初</span>
+          </div>
+          <!-- 用户信息 -->
+          <div class="flex-1 min-w-0">
+            <h2 class="text-lg font-semibold text-on-surface truncate">小初</h2>
+            <p class="text-sm text-on-surface-variant mt-0.5">创意科技企业</p>
+            <span class="inline-flex items-center mt-2 px-2.5 py-1 rounded-full text-xs font-medium bg-primary/15 text-primary">
+              管理员
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 通知设置 -->
+    <div class="mx-4 mb-4">
+      <h3 class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider px-1 mb-3">通知设置</h3>
+      <div class="bg-surface rounded-2xl shadow-card overflow-hidden divide-y divide-outline-variant/30">
+        <!-- 推送开关 -->
+        <div class="flex items-center px-4 py-4">
+          <div class="w-10 h-10 bg-primary/15 rounded-xl flex items-center justify-center mr-3">
+            <i data-lucide="bell" class="w-5 h-5 text-primary"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface">推送通知</p>
+            <p class="text-xs text-on-surface-variant mt-0.5">接收系统推送消息</p>
+          </div>
+          <input type="checkbox" id="toggle-push" class="toggle-switch" checked>
+        </div>
+        <!-- 新消息提醒 -->
+        <div class="flex items-center px-4 py-4">
+          <div class="w-10 h-10 bg-info/15 rounded-xl flex items-center justify-center mr-3">
+            <i data-lucide="mail" class="w-5 h-5 text-info"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface">新消息提醒</p>
+            <p class="text-xs text-on-surface-variant mt-0.5">有新消息时提醒</p>
+          </div>
+          <input type="checkbox" id="toggle-message" class="toggle-switch" checked>
+        </div>
+        <!-- 统计日报 -->
+        <div class="flex items-center px-4 py-4">
+          <div class="w-10 h-10 bg-success/15 rounded-xl flex items-center justify-center mr-3">
+            <i data-lucide="bar-chart-2" class="w-5 h-5 text-success"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface">统计日报</p>
+            <p class="text-xs text-on-surface-variant mt-0.5">每日推送数据报告</p>
+          </div>
+          <input type="checkbox" id="toggle-report" class="toggle-switch">
+        </div>
+      </div>
+    </div>
+
+    <!-- 外观设置 -->
+    <div class="mx-4 mb-4">
+      <h3 class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider px-1 mb-3">外观设置</h3>
+      <div class="bg-surface rounded-2xl shadow-card overflow-hidden divide-y divide-outline-variant/30">
+        <!-- 深色模式 -->
+        <div class="flex items-center px-4 py-4">
+          <div class="w-10 h-10 bg-secondary/15 rounded-xl flex items-center justify-center mr-3">
+            <i data-lucide="moon" class="w-5 h-5 text-secondary"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface">深色模式</p>
+            <p class="text-xs text-on-surface-variant mt-0.5">跟随系统设置</p>
+          </div>
+          <input type="checkbox" id="toggle-darkmode" class="toggle-switch" checked>
+        </div>
+      </div>
+    </div>
+
+    <!-- 关于我们 -->
+    <div class="mx-4 mb-4">
+      <h3 class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider px-1 mb-3">关于我们</h3>
+      <div class="bg-surface rounded-2xl shadow-card overflow-hidden divide-y divide-outline-variant/30">
+        <!-- 版本号 -->
+        <div id="item-version" class="flex items-center px-4 py-4 active:bg-surface-container transition-colors cursor-pointer">
+          <div class="w-10 h-10 bg-warning/15 rounded-xl flex items-center justify-center mr-3">
+            <i data-lucide="info" class="w-5 h-5 text-warning"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface">版本信息</p>
+            <p class="text-xs text-on-surface-variant mt-0.5">当前版本 2.1.0</p>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant/50"></i>
+        </div>
+        <!-- 用户协议 -->
+        <div id="item-agreement" class="flex items-center px-4 py-4 active:bg-surface-container transition-colors cursor-pointer">
+          <div class="w-10 h-10 bg-error/15 rounded-xl flex items-center justify-center mr-3">
+            <i data-lucide="file-text" class="w-5 h-5 text-error"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface">用户协议</p>
+            <p class="text-xs text-on-surface-variant mt-0.5">服务条款与隐私政策</p>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant/50"></i>
+        </div>
+        <!-- 联系客服 -->
+        <div id="item-support" class="flex items-center px-4 py-4 active:bg-surface-container transition-colors cursor-pointer">
+          <div class="w-10 h-10 bg-primary/15 rounded-xl flex items-center justify-center mr-3">
+            <i data-lucide="headphones" class="w-5 h-5 text-primary"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface">联系客服</p>
+            <p class="text-xs text-on-surface-variant mt-0.5">工作日 9:00-18:00</p>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant/50"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- 退出登录 -->
+    <div class="mx-4 mb-8 mt-6">
+      <button id="btn-logout" class="w-full bg-error/10 text-error py-4 rounded-2xl text-base font-semibold
+                     hover:bg-error/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+        <i data-lucide="log-out" class="w-5 h-5"></i>
+        退出登录
+      </button>
+    </div>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <!-- 底部 TabBar -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-surface
+              flex justify-around items-center h-14 pb-[env(safe-area-inset-bottom)]">
+    <a href="home.html" id="nav-home" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="home" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">首页</span>
+    </a>
+    <a href="accounts.html" id="nav-accounts" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="building-2" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">账户</span>
+    </a>
+    <a href="rules.html" id="nav-rules" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="list-checks" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">规则</span>
+    </a>
+    <a href="messages.html" id="nav-messages" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="message-circle" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">消息</span>
+    </a>
+    <a href="settings.html" id="nav-settings" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-primary"
+       aria-current="page">
+      <i data-lucide="settings" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">设置</span>
+    </a>
+  </nav>
+
+  <script>
+    // 导航函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function() {
+      // 返回按钮
+      $('#btn-back').on('click', function() {
+        navBack();
+      });
+
+      // TabBar 导航切换
+      $('#nav-home').on('click', function(e) {
+        e.preventDefault();
+        navReset('home.html');
+      });
+      $('#nav-accounts').on('click', function(e) {
+        e.preventDefault();
+        navReset('accounts.html');
+      });
+      $('#nav-rules').on('click', function(e) {
+        e.preventDefault();
+        navReset('rules.html');
+      });
+      $('#nav-messages').on('click', function(e) {
+        e.preventDefault();
+        navReset('messages.html');
+      });
+      $('#nav-settings').on('click', function(e) {
+        e.preventDefault();
+        navReset('settings.html');
+      });
+
+      // 推送开关切换
+      $('#toggle-push').on('change', function() {
+        const isChecked = $(this).is(':checked');
+        console.log('[设置] 推送通知: ' + (isChecked ? '开启' : '关闭'));
+      });
+
+      // 新消息提醒开关切换
+      $('#toggle-message').on('change', function() {
+        const isChecked = $(this).is(':checked');
+        console.log('[设置] 新消息提醒: ' + (isChecked ? '开启' : '关闭'));
+      });
+
+      // 统计日报开关切换
+      $('#toggle-report').on('change', function() {
+        const isChecked = $(this).is(':checked');
+        console.log('[设置] 统计日报: ' + (isChecked ? '开启' : '关闭'));
+      });
+
+      // 深色模式开关切换
+      $('#toggle-darkmode').on('change', function() {
+        const isChecked = $(this).is(':checked');
+        console.log('[设置] 深色模式跟随系统: ' + (isChecked ? '开启' : '关闭'));
+        // 实际应实现：根据开关状态切换页面主题或通知系统跟随系统设置
+      });
+
+      // 版本信息点击
+      $('#item-version').on('click', function() {
+        console.log('[设置] 查看版本信息');
+        // 后续应实现：弹出版本详情弹窗
+      });
+
+      // 用户协议点击
+      $('#item-agreement').on('click', function() {
+        console.log('[设置] 查看用户协议');
+        navPush('agreement.html');
+      });
+
+      // 联系客服点击
+      $('#item-support').on('click', function() {
+        console.log('[设置] 联系客服');
+        // 后续应实现：跳转客服页面或唤起客服聊天
+        // navPush('support.html');
+        alert('客服热线：400-888-8888');
+      });
+
+      // 退出登录按钮
+      $('#btn-logout').on('click', function() {
+        console.log('[设置] 点击退出登录');
+        // 后续应实现：
+        // 1. 弹出确认对话框
+        // 2. 用户确认后清除登录状态（token/userInfo）
+        // 3. 跳转到登录页
+        if (confirm('确定要退出登录吗？')) {
+          navReset('login.html');
+        }
+      });
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #3D2D80;
+      --color-on-primary:           #ffffff;
+      --color-secondary:            #69E7FF;
+      --color-secondary-container:  #1A4A5C;
+      --color-on-secondary:         #003344;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface:                    rgba(255,255,255,0.03);
+      --color-surface-container-lowest:   #070A14;
+      --color-surface-container:          rgba(255,255,255,0.05);
+      --color-surface-container-low:      rgba(255,255,255,0.03);
+      --color-surface-container-high:     rgba(255,255,255,0.08);
+      --color-surface-container-highest:  rgba(255,255,255,0.12);
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B6B;
+      --color-warning:  #FFB84D;
+      --color-info:     #69E7FF;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.5rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 24px rgba(124,92,255,0.08), 0 1px 2px rgba(0,0,0,0.3);
+      --shadow-float:  0 8px 32px rgba(124,92,255,0.12), 0 2px 8px rgba(0,0,0,0.4);
+      --shadow-dialog: 0 20px 60px rgba(0,0,0,0.5);
+      /* === 字体 === */
+      --font-sans: "Inter", "SF Pro Display", "Manrope", system-ui, -apple-system, "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, -apple-system, "Noto Sans SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-card {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    /* 发光效果 */
+    .glow-primary {
+      box-shadow: 0 0 20px rgba(124,92,255,0.3), 0 0 40px rgba(124,92,255,0.1);
+    }
+    .glow-secondary {
+      box-shadow: 0 0 20px rgba(105,231,255,0.3), 0 0 40px rgba(105,231,255,0.1);
+    }
+    /* 渐变背景 */
+    .gradient-bg {
+      background: linear-gradient(135deg, #070A14 0%, #0D1528 50%, #070A14 100%);
+    }
+    /* 状态标签发光 */
+    .status-glow-success {
+      box-shadow: 0 0 8px rgba(98,250,211,0.4);
+    }
+    .status-glow-warning {
+      box-shadow: 0 0 8px rgba(255,184,77,0.4);
+    }
+    .status-glow-error {
+      box-shadow: 0 0 8px rgba(255,107,107,0.4);
+    }
+    /* 滚动条样式 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+    }
+    /* 进度环样式 */
+    .progress-ring {
+      transform: rotate(-90deg);
+      transform-origin: center;
+    }
+    /* 词云样式 */
+    .word-cloud-item {
+      transition: all 0.3s ease;
+    }
+    .word-cloud-item:hover {
+      transform: scale(1.1);
+    }
+    /* 柱状图动画 */
+    @keyframes barGrow {
+      from { height: 0; }
+    }
+    .bar-animate {
+      animation: barGrow 0.8s ease-out forwards;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans gradient-bg">
+
+  <!-- 顶部 Header -->
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4">
+    <div class="w-10"></div>
+    <h1 class="text-base font-semibold text-on-surface">数据统计</h1>
+    <button id="btn-more" class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="more-horizontal" class="w-5 h-5"></i>
+    </button>
+  </header>
+
+  <main class="flex-1 overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <!-- 时间范围选择器 -->
+    <div class="px-4 pt-4">
+      <div class="flex items-center gap-2 overflow-x-auto pb-2">
+        <button id="btn-today" class="time-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all bg-primary text-on-primary">今日</button>
+        <button id="btn-week" class="time-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all bg-surface-container text-on-surface-variant hover:bg-surface-container-high">本周</button>
+        <button id="btn-month" class="time-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all bg-surface-container text-on-surface-variant hover:bg-surface-container-high">本月</button>
+        <button id="btn-custom" class="time-btn px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all bg-surface-container text-on-surface-variant hover:bg-surface-container-high flex items-center gap-1.5">
+          <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+          自定义
+        </button>
+      </div>
+    </div>
+
+    <!-- 数据概览卡片 -->
+    <div class="px-4 pt-6">
+      <h2 class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-3">数据概览</h2>
+      <div class="grid grid-cols-3 gap-3">
+        <!-- 卡片1：总触发次数 -->
+        <div class="glass-card rounded-xl p-3 text-center">
+          <div class="flex justify-center mb-2">
+            <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+              <i data-lucide="zap" class="w-5 h-5 text-primary"></i>
+            </div>
+          </div>
+          <p id="stat-triggers" class="text-xl font-bold text-on-surface">12,847</p>
+          <p class="text-xs text-on-surface-variant mt-1">总触发次数</p>
+        </div>
+        <!-- 卡片2：成功率 -->
+        <div class="glass-card rounded-xl p-3 text-center">
+          <div class="flex justify-center mb-2">
+            <div class="w-10 h-10 rounded-full bg-success/20 flex items-center justify-center">
+              <i data-lucide="check-circle" class="w-5 h-5 text-success"></i>
+            </div>
+          </div>
+          <p id="stat-success" class="text-xl font-bold text-on-surface">94.2<span class="text-sm">%</span></p>
+          <p class="text-xs text-on-surface-variant mt-1">成功率</p>
+        </div>
+        <!-- 卡片3：平均响应时长 -->
+        <div class="glass-card rounded-xl p-3 text-center">
+          <div class="flex justify-center mb-2">
+            <div class="w-10 h-10 rounded-full bg-info/20 flex items-center justify-center">
+              <i data-lucide="clock" class="w-5 h-5 text-info"></i>
+            </div>
+          </div>
+          <p id="stat-time" class="text-xl font-bold text-on-surface">1.8<span class="text-sm">s</span></p>
+          <p class="text-xs text-on-surface-variant mt-1">平均响应</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 趋势图表区域 -->
+    <div class="px-4 pt-6">
+      <div class="glass-card rounded-xl p-4">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-semibold text-on-surface">趋势分析</h2>
+          <div class="flex items-center gap-1 bg-surface-container rounded-lg p-1">
+            <button id="btn-7days" class="chart-tab px-3 py-1 rounded-md text-xs font-medium transition-all bg-primary text-on-primary">7日</button>
+            <button id="btn-30days" class="chart-tab px-3 py-1 rounded-md text-xs font-medium transition-all text-on-surface-variant hover:text-on-surface">30日</button>
+          </div>
+        </div>
+        <!-- 简化柱状图 -->
+        <div id="chart-container" class="h-40 flex items-end justify-between gap-2">
+          <!-- 列表-柱状1 -->
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-primary/60 rounded-t-sm bar-animate" style="height: 45%"></div>
+            <span class="text-[10px] text-on-surface-variant">周一</span>
+          </div>
+          <!-- 列表-柱状2 -->
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-primary/70 rounded-t-sm bar-animate" style="height: 60%"></div>
+            <span class="text-[10px] text-on-surface-variant">周二</span>
+          </div>
+          <!-- 列表-柱状3 -->
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-primary/50 rounded-t-sm bar-animate" style="height: 35%"></div>
+            <span class="text-[10px] text-on-surface-variant">周三</span>
+          </div>
+          <!-- 列表-柱状4 -->
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-primary/80 rounded-t-sm bar-animate" style="height: 75%"></div>
+            <span class="text-[10px] text-on-surface-variant">周四</span>
+          </div>
+          <!-- 列表-柱状5 -->
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-primary/65 rounded-t-sm bar-animate" style="height: 55%"></div>
+            <span class="text-[10px] text-on-surface-variant">周五</span>
+          </div>
+          <!-- 列表-柱状6 -->
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-primary/85 rounded-t-sm bar-animate" style="height: 85%"></div>
+            <span class="text-[10px] text-on-surface-variant">周六</span>
+          </div>
+          <!-- 列表-柱状7 -->
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-primary rounded-t-sm bar-animate" style="height: 95%"></div>
+            <span class="text-[10px] text-on-surface">周日</span>
+          </div>
+        </div>
+        <!-- 30日图表占位（隐藏） -->
+        <div id="chart-container-30" class="h-40 flex items-end justify-between gap-1 hidden">
+          <!-- 生成30个柱状 -->
+          <div class="flex-1 bg-primary/40 rounded-t-sm bar-animate" style="height: 50%"></div>
+          <div class="flex-1 bg-primary/50 rounded-t-sm bar-animate" style="height: 65%"></div>
+          <div class="flex-1 bg-primary/45 rounded-t-sm bar-animate" style="height: 55%"></div>
+          <div class="flex-1 bg-primary/60 rounded-t-sm bar-animate" style="height: 70%"></div>
+          <div class="flex-1 bg-primary/55 rounded-t-sm bar-animate" style="height: 62%"></div>
+          <div class="flex-1 bg-primary/70 rounded-t-sm bar-animate" style="height: 75%"></div>
+          <div class="flex-1 bg-primary/65 rounded-t-sm bar-animate" style="height: 68%"></div>
+          <div class="flex-1 bg-primary/50 rounded-t-sm bar-animate" style="height: 58%"></div>
+          <div class="flex-1 bg-primary/75 rounded-t-sm bar-animate" style="height: 80%"></div>
+          <div class="flex-1 bg-primary/60 rounded-t-sm bar-animate" style="height: 65%"></div>
+          <div class="flex-1 bg-primary/55 rounded-t-sm bar-animate" style="height: 60%"></div>
+          <div class="flex-1 bg-primary/80 rounded-t-sm bar-animate" style="height: 85%"></div>
+          <div class="flex-1 bg-primary/70 rounded-t-sm bar-animate" style="height: 72%"></div>
+          <div class="flex-1 bg-primary/65 rounded-t-sm bar-animate" style="height: 68%"></div>
+          <div class="flex-1 bg-primary/85 rounded-t-sm bar-animate" style="height: 90%"></div>
+          <div class="flex-1 bg-primary/75 rounded-t-sm bar-animate" style="height: 78%"></div>
+          <div class="flex-1 bg-primary/60 rounded-t-sm bar-animate" style="height: 65%"></div>
+          <div class="flex-1 bg-primary/70 rounded-t-sm bar-animate" style="height: 75%"></div>
+          <div class="flex-1 bg-primary/80 rounded-t-sm bar-animate" style="height: 82%"></div>
+          <div class="flex-1 bg-primary/90 rounded-t-sm bar-animate" style="height: 88%"></div>
+          <div class="flex-1 bg-primary/85 rounded-t-sm bar-animate" style="height: 85%"></div>
+          <div class="flex-1 bg-primary/75 rounded-t-sm bar-animate" style="height: 78%"></div>
+          <div class="flex-1 bg-primary/95 rounded-t-sm bar-animate" style="height: 95%"></div>
+          <div class="flex-1 bg-primary/80 rounded-t-sm bar-animate" style="height: 82%"></div>
+          <div class="flex-1 bg-primary/85 rounded-t-sm bar-animate" style="height: 88%"></div>
+          <div class="flex-1 bg-primary/90 rounded-t-sm bar-animate" style="height: 92%"></div>
+          <div class="flex-1 bg-primary/95 rounded-t-sm bar-animate" style="height: 98%"></div>
+          <div class="flex-1 bg-primary rounded-t-sm bar-animate" style="height: 100%"></div>
+          <div class="flex-1 bg-primary/95 rounded-t-sm bar-animate" style="height: 96%"></div>
+          <div class="flex-1 bg-primary/85 rounded-t-sm bar-animate" style="height: 90%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 触发词云 -->
+    <div class="px-4 pt-6">
+      <div class="glass-card rounded-xl p-4">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-semibold text-on-surface">热门触发词</h2>
+          <span class="text-xs text-on-surface-variant">TOP 15</span>
+        </div>
+        <div id="word-cloud" class="flex flex-wrap justify-center gap-3 py-2">
+          <!-- 词云词项 -->
+          <span class="word-cloud-item px-3 py-1.5 rounded-full bg-primary/20 text-primary text-sm font-medium cursor-pointer">价格优惠</span>
+          <span class="word-cloud-item px-2.5 py-1 rounded-full bg-success/20 text-success text-xs font-medium cursor-pointer">发货速度</span>
+          <span class="word-cloud-item px-4 py-2 rounded-full bg-secondary/20 text-secondary text-base font-semibold cursor-pointer">售后服务</span>
+          <span class="word-cloud-item px-2 py-1 rounded-full bg-warning/20 text-warning text-xs font-medium cursor-pointer">物流查询</span>
+          <span class="word-cloud-item px-3 py-1.5 rounded-full bg-info/20 text-info text-sm font-medium cursor-pointer">退换货</span>
+          <span class="word-cloud-item px-2.5 py-1 rounded-full bg-primary/25 text-primary text-xs font-medium cursor-pointer">优惠券</span>
+          <span class="word-cloud-item px-3.5 py-1.5 rounded-full bg-success/25 text-success text-sm font-semibold cursor-pointer">订单状态</span>
+          <span class="word-cloud-item px-2 py-1 rounded-full bg-secondary/25 text-secondary text-xs font-medium cursor-pointer">活动咨询</span>
+          <span class="word-cloud-item px-2.5 py-1 rounded-full bg-warning/25 text-warning text-sm font-medium cursor-pointer">会员权益</span>
+          <span class="word-cloud-item px-3 py-1.5 rounded-full bg-primary/15 text-primary/80 text-xs font-medium cursor-pointer">商品推荐</span>
+          <span class="word-cloud-item px-2 py-1 rounded-full bg-success/15 text-success/80 text-xs font-medium cursor-pointer">账单问题</span>
+          <span class="word-cloud-item px-3.5 py-2 rounded-full bg-secondary/15 text-secondary/80 text-base font-medium cursor-pointer">投诉建议</span>
+          <span class="word-cloud-item px-2 py-1 rounded-full bg-info/15 text-info/80 text-xs font-medium cursor-pointer">积分兑换</span>
+          <span class="word-cloud-item px-2.5 py-1 rounded-full bg-primary/30 text-primary text-sm font-semibold cursor-pointer">到货时间</span>
+          <span class="word-cloud-item px-2 py-1 rounded-full bg-success/30 text-success text-xs font-medium cursor-pointer">地址修改</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 规则排行榜 -->
+    <div class="px-4 pt-6 pb-6">
+      <div class="glass-card rounded-xl p-4">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-semibold text-on-surface">规则触发排行</h2>
+          <button id="btn-view-all" class="text-xs text-primary font-medium hover:underline">查看全部</button>
+        </div>
+        <div class="space-y-3">
+          <!-- 排行榜项1 -->
+          <div class="flex items-center gap-3 p-3 bg-surface-container rounded-xl">
+            <span class="w-6 h-6 flex items-center justify-center rounded-full bg-primary text-on-primary text-xs font-bold">1</span>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium text-on-surface truncate">欢迎新用户咨询</p>
+              <p class="text-xs text-on-surface-variant mt-0.5">触发 2,156 次</p>
+            </div>
+            <div class="flex items-center gap-1">
+              <div class="w-12 h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+                <div class="h-full bg-primary rounded-full" style="width: 100%"></div>
+              </div>
+              <span class="text-xs text-primary font-medium ml-1">100%</span>
+            </div>
+          </div>
+          <!-- 排行榜项2 -->
+          <div class="flex items-center gap-3 p-3 bg-surface-container rounded-xl">
+            <span class="w-6 h-6 flex items-center justify-center rounded-full bg-success text-on-secondary text-xs font-bold">2</span>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium text-on-surface truncate">物流延迟安抚</p>
+              <p class="text-xs text-on-surface-variant mt-0.5">触发 1,847 次</p>
+            </div>
+            <div class="flex items-center gap-1">
+              <div class="w-12 h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+                <div class="h-full bg-success rounded-full" style="width: 86%"></div>
+              </div>
+              <span class="text-xs text-success font-medium ml-1">86%</span>
+            </div>
+          </div>
+          <!-- 排行榜项3 -->
+          <div class="flex items-center gap-3 p-3 bg-surface-container rounded-xl">
+            <span class="w-6 h-6 flex items-center justify-center rounded-full bg-info text-on-secondary text-xs font-bold">3</span>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium text-on-surface truncate">促销活动通知</p>
+              <p class="text-xs text-on-surface-variant mt-0.5">触发 1,523 次</p>
+            </div>
+            <div class="flex items-center gap-1">
+              <div class="w-12 h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+                <div class="h-full bg-info rounded-full" style="width: 71%"></div>
+              </div>
+              <span class="text-xs text-info font-medium ml-1">71%</span>
+            </div>
+          </div>
+          <!-- 排行榜项4 -->
+          <div class="flex items-center gap-3 p-3 bg-surface-container rounded-xl">
+            <span class="w-6 h-6 flex items-center justify-center rounded-full bg-warning text-on-secondary text-xs font-bold">4</span>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium text-on-surface truncate">退换货政策解答</p>
+              <p class="text-xs text-on-surface-variant mt-0.5">触发 986 次</p>
+            </div>
+            <div class="flex items-center gap-1">
+              <div class="w-12 h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+                <div class="h-full bg-warning rounded-full" style="width: 58%"></div>
+              </div>
+              <span class="text-xs text-warning font-medium ml-1">58%</span>
+            </div>
+          </div>
+          <!-- 排行榜项5 -->
+          <div class="flex items-center gap-3 p-3 bg-surface-container rounded-xl">
+            <span class="w-6 h-6 flex items-center justify-center rounded-full bg-surface-container-highest text-on-surface-variant text-xs font-bold">5</span>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium text-on-surface truncate">会员积分查询</p>
+              <p class="text-xs text-on-surface-variant mt-0.5">触发 752 次</p>
+            </div>
+            <div class="flex items-center gap-1">
+              <div class="w-12 h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+                <div class="h-full bg-surface-container-highest rounded-full" style="width: 45%"></div>
+              </div>
+              <span class="text-xs text-on-surface-variant font-medium ml-1">45%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 底部 TabBar -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-surface pb-[env(safe-area-inset-bottom)]">
+    <div class="flex justify-around items-center h-14 border-t border-outline/10">
+      <a href="home.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" id="nav-home">
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold tracking-wide">首页</span>
+      </a>
+      <a href="rules.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" id="nav-rules">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold tracking-wide">规则</span>
+      </a>
+      <a href="templates.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" id="nav-templates">
+        <i data-lucide="file-text" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold tracking-wide">模板</span>
+      </a>
+      <a href="statistics.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-primary" id="nav-statistics" aria-current="page">
+        <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold tracking-wide">统计</span>
+      </a>
+      <a href="settings.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" id="nav-settings">
+        <i data-lucide="user" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold tracking-wide">我的</span>
+      </a>
+    </div>
+  </nav>
+
+  <script>
+    // 导航函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function() {
+      // TabBar 导航
+      $('#nav-home').on('click', function(e) {
+        e.preventDefault();
+        navReset('home.html');
+      });
+      $('#nav-rules').on('click', function(e) {
+        e.preventDefault();
+        navReset('rules.html');
+      });
+      $('#nav-templates').on('click', function(e) {
+        e.preventDefault();
+        navReset('templates.html');
+      });
+      $('#nav-settings').on('click', function(e) {
+        e.preventDefault();
+        navReset('settings.html');
+      });
+
+      // 时间范围切换
+      $('.time-btn').on('click', function() {
+        $('.time-btn').removeClass('bg-primary text-on-primary').addClass('bg-surface-container text-on-surface-variant');
+        $(this).removeClass('bg-surface-container text-on-surface-variant').addClass('bg-primary text-on-primary');
+        // 实际应根据选择的时间范围请求对应数据
+        console.log('切换时间范围:', $(this).text());
+      });
+
+      // 图表切换
+      $('#btn-7days').on('click', function() {
+        $('.chart-tab').removeClass('bg-primary text-on-primary').addClass('text-on-surface-variant');
+        $(this).removeClass('text-on-surface-variant').addClass('bg-primary text-on-primary');
+        $('#chart-container').removeClass('hidden');
+        $('#chart-container-30').addClass('hidden');
+      });
+
+      $('#btn-30days').on('click', function() {
+        $('.chart-tab').removeClass('bg-primary text-on-primary').addClass('text-on-surface-variant');
+        $(this).removeClass('text-on-surface-variant').addClass('bg-primary text-on-primary');
+        $('#chart-container').addClass('hidden');
+        $('#chart-container-30').removeClass('hidden');
+      });
+
+      // 更多按钮
+      $('#btn-more').on('click', function() {
+        console.log('点击更多按钮 - 应弹出操作菜单');
+      });
+
+      // 查看全部规则
+      $('#btn-view-all').on('click', function() {
+        navPush('rules.html');
+      });
+
+      // 词云词项点击
+      $('.word-cloud-item').on('click', function() {
+        const keyword = $(this).text();
+        console.log('点击触发词:', keyword);
+        navPush('rules.html?keyword=' + encodeURIComponent(keyword));
+      });
+
+      // 排行榜项点击
+      $('.space-y-3 > div').on('click', function() {
+        const ruleName = $(this).find('p').first().text();
+        console.log('点击规则:', ruleName);
+        navPush('rule-edit.html?name=' + encodeURIComponent(ruleName));
+      });
+    });
+  </script>
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

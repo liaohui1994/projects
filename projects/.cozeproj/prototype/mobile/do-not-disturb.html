@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #3D2D80;
+      --color-on-primary:           #ffffff;
+      --color-secondary:            #69E7FF;
+      --color-secondary-container:  #1A4A5C;
+      --color-on-secondary:         #003344;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface:                    rgba(255,255,255,0.03);
+      --color-surface-container-lowest:   #070A14;
+      --color-surface-container:          rgba(255,255,255,0.05);
+      --color-surface-container-low:      rgba(255,255,255,0.03);
+      --color-surface-container-high:     rgba(255,255,255,0.08);
+      --color-surface-container-highest:  rgba(255,255,255,0.12);
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B6B;
+      --color-warning:  #FFB84D;
+      --color-info:     #69E7FF;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.5rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 24px rgba(124,92,255,0.08), 0 1px 2px rgba(0,0,0,0.3);
+      --shadow-float:  0 8px 32px rgba(124,92,255,0.12), 0 2px 8px rgba(0,0,0,0.4);
+      --shadow-dialog: 0 20px 60px rgba(0,0,0,0.5);
+      /* === 字体 === */
+      --font-sans: "Inter", "SF Pro Display", "Manrope", system-ui, -apple-system, "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, -apple-system, "Noto Sans SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-card {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    /* 发光效果 */
+    .glow-primary {
+      box-shadow: 0 0 20px rgba(124,92,255,0.3), 0 0 40px rgba(124,92,255,0.1);
+    }
+    .glow-secondary {
+      box-shadow: 0 0 20px rgba(105,231,255,0.3), 0 0 40px rgba(105,231,255,0.1);
+    }
+    /* 渐变背景 */
+    .gradient-bg {
+      background: linear-gradient(135deg, #070A14 0%, #0D1528 50%, #070A14 100%);
+    }
+    /* 状态标签发光 */
+    .status-glow-success {
+      box-shadow: 0 0 8px rgba(98,250,211,0.4);
+    }
+    .status-glow-warning {
+      box-shadow: 0 0 8px rgba(255,184,77,0.4);
+    }
+    .status-glow-error {
+      box-shadow: 0 0 8px rgba(255,107,107,0.4);
+    }
+    /* 滚动条样式 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+    }
+    /* 开关样式 */
+    .toggle-switch {
+      position: relative;
+      width: 52px;
+      height: 28px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 14px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+    .toggle-switch.active {
+      background: #7C5CFF;
+    }
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      background: #fff;
+      border-radius: 12px;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.3s ease;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    .toggle-switch.active::after {
+      transform: translateX(24px);
+    }
+    /* 时间选择器样式 */
+    .time-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .time-input {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: #F7FAFF;
+      font-size: 14px;
+      text-align: center;
+      width: 80px;
+      cursor: pointer;
+    }
+    .time-input:focus {
+      outline: none;
+      border-color: #7C5CFF;
+      box-shadow: 0 0 0 2px rgba(124,92,255,0.2);
+    }
+    /* 时间选择弹窗 */
+    .time-picker-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 100;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .time-picker-content {
+      background: #0D1528;
+      border-radius: 16px 16px 0 0;
+      width: 100%;
+      max-height: 60vh;
+      padding: 16px;
+      padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans gradient-bg">
+
+  <!-- 顶部 Header -->
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4">
+    <button id="btn-back" class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="arrow-left" class="w-5 h-5"></i>
+    </button>
+    <h1 class="text-base font-semibold text-on-surface">免打扰设置</h1>
+    <div class="w-10"></div>
+  </header>
+
+  <main class="overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))]">
+    <!-- @main-content:start -->
+
+    <!-- 全局免打扰开关 -->
+    <div class="mx-4 mt-4 p-4 glass-card rounded-xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+            <i data-lucide="moon" class="w-5 h-5 text-primary"></i>
+          </div>
+          <div>
+            <p class="text-base font-semibold text-on-surface">全局免打扰</p>
+            <p class="text-xs text-on-surface-variant mt-0.5">开启后将在设定时段内静默消息</p>
+          </div>
+        </div>
+        <div id="toggle-global" class="toggle-switch active" data-enabled="true"></div>
+      </div>
+    </div>
+
+    <!-- 工作日设置 -->
+    <div class="mx-4 mt-4 p-4 glass-card rounded-xl">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-8 h-8 rounded-lg bg-success/20 flex items-center justify-center">
+          <i data-lucide="briefcase" class="w-4 h-4 text-success"></i>
+        </div>
+        <div class="flex-1">
+          <p class="text-sm font-semibold text-on-surface">工作日</p>
+          <p class="text-xs text-on-surface-variant">周一至周五</p>
+        </div>
+        <div id="toggle-weekday" class="toggle-switch active" data-enabled="true"></div>
+      </div>
+
+      <div class="weekday-settings">
+        <p class="text-xs text-on-surface-variant mb-3">免打扰时段</p>
+        <div class="flex items-center justify-center gap-3">
+          <div class="flex-1">
+            <label class="text-xs text-on-surface-variant block mb-1.5 text-center">开始时间</label>
+            <div class="time-picker justify-center">
+              <input type="text" id="weekday-start" class="time-input" value="22:00" readonly data-target="weekday-start-modal">
+            </div>
+          </div>
+          <div class="text-on-surface-variant text-lg font-light">—</div>
+          <div class="flex-1">
+            <label class="text-xs text-on-surface-variant block mb-1.5 text-center">结束时间</label>
+            <div class="time-picker justify-center">
+              <input type="text" id="weekday-end" class="time-input" value="08:00" readonly data-target="weekday-end-modal">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 周末设置 -->
+    <div class="mx-4 mt-4 p-4 glass-card rounded-xl">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-8 h-8 rounded-lg bg-warning/20 flex items-center justify-center">
+          <i data-lucide="sun" class="w-4 h-4 text-warning"></i>
+        </div>
+        <div class="flex-1">
+          <p class="text-sm font-semibold text-on-surface">周末</p>
+          <p class="text-xs text-on-surface-variant">周六、周日</p>
+        </div>
+        <div id="toggle-weekend" class="toggle-switch" data-enabled="false"></div>
+      </div>
+
+      <div id="weekend-settings" class="hidden">
+        <p class="text-xs text-on-surface-variant mb-3">免打扰时段</p>
+        <div class="flex items-center justify-center gap-3">
+          <div class="flex-1">
+            <label class="text-xs text-on-surface-variant block mb-1.5 text-center">开始时间</label>
+            <div class="time-picker justify-center">
+              <input type="text" id="weekend-start" class="time-input" value="23:00" readonly data-target="weekend-start-modal">
+            </div>
+          </div>
+          <div class="text-on-surface-variant text-lg font-light">—</div>
+          <div class="flex-1">
+            <label class="text-xs text-on-surface-variant block mb-1.5 text-center">结束时间</label>
+            <div class="time-picker justify-center">
+              <input type="text" id="weekend-end" class="time-input" value="10:00" readonly data-target="weekend-end-modal">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 例外联系人/群聊 -->
+    <div class="mx-4 mt-4 mb-4 p-4 glass-card rounded-xl">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-info/20 flex items-center justify-center">
+            <i data-lucide="users" class="w-4 h-4 text-info"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-on-surface">例外联系人</p>
+            <p class="text-xs text-on-surface-variant">免打扰时段内仍正常提醒</p>
+          </div>
+        </div>
+        <button id="btn-add-exception" class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center hover:bg-primary/30 active:scale-95 transition-all">
+          <i data-lucide="plus" class="w-4 h-4 text-primary"></i>
+        </button>
+      </div>
+
+      <!-- 例外联系人列表 -->
+      <div id="exception-list" class="space-y-2">
+        <!-- 例外联系人-客户张总 -->
+        <div class="flex items-center gap-3 p-3 bg-surface-container rounded-lg" data-id="contact-1">
+          <div class="w-9 h-9 rounded-full bg-primary/30 flex items-center justify-center flex-shrink-0">
+            <span class="text-xs font-bold text-primary">张</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface truncate">张总（客户）</p>
+            <p class="text-xs text-on-surface-variant">联系人 · 优先接收</p>
+          </div>
+          <button class="btn-remove-exception w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-error active:scale-95 transition-all" data-id="contact-1">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- 例外联系人-家庭群 -->
+        <div class="flex items-center gap-3 p-3 bg-surface-container rounded-lg" data-id="group-1">
+          <div class="w-9 h-9 rounded-full bg-success/30 flex items-center justify-center flex-shrink-0">
+            <i data-lucide="home" class="w-4 h-4 text-success"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface truncate">家庭群</p>
+            <p class="text-xs text-on-surface-variant">群聊 · 优先接收</p>
+          </div>
+          <button class="btn-remove-exception w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-error active:scale-95 transition-all" data-id="group-1">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- 例外联系人-老板李明 -->
+        <div class="flex items-center gap-3 p-3 bg-surface-container rounded-lg" data-id="contact-2">
+          <div class="w-9 h-9 rounded-full bg-warning/30 flex items-center justify-center flex-shrink-0">
+            <span class="text-xs font-bold text-warning">李</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface truncate">李明（老板）</p>
+            <p class="text-xs text-on-surface-variant">联系人 · 优先接收</p>
+          </div>
+          <button class="btn-remove-exception w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-error active:scale-95 transition-all" data-id="contact-2">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- 例外联系人-工作群 -->
+        <div class="flex items-center gap-3 p-3 bg-surface-container rounded-lg" data-id="group-2">
+          <div class="w-9 h-9 rounded-full bg-info/30 flex items-center justify-center flex-shrink-0">
+            <i data-lucide="message-circle" class="w-4 h-4 text-info"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface truncate">项目沟通群</p>
+            <p class="text-xs text-on-surface-variant">群聊 · 优先接收</p>
+          </div>
+          <button class="btn-remove-exception w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-error active:scale-95 transition-all" data-id="group-2">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- 例外联系人-紧急联系人 -->
+        <div class="flex items-center gap-3 p-3 bg-surface-container rounded-lg" data-id="contact-3">
+          <div class="w-9 h-9 rounded-full bg-error/30 flex items-center justify-center flex-shrink-0">
+            <span class="text-xs font-bold text-error">王</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface truncate">王强（紧急联系人）</p>
+            <p class="text-xs text-on-surface-variant">联系人 · 紧急</p>
+          </div>
+          <button class="btn-remove-exception w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-error active:scale-95 transition-all" data-id="contact-3">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <!-- 底部保存按钮 -->
+  <div class="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 p-4 bg-background/80 backdrop-blur-lg border-t border-outline-variant/30">
+    <button id="btn-save" class="w-full bg-primary text-on-primary py-3.5 rounded-xl text-base font-semibold hover:opacity-90 active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2">
+      <i data-lucide="check" class="w-5 h-5"></i>
+      保存设置
+    </button>
+  </div>
+
+  <!-- @nav:start 底部 TabBar 导航 -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-outline-variant/30 flex justify-around items-center h-14 pb-[env(safe-area-inset-bottom)]">
+    <a href="home.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" id="nav-home">
+      <i data-lucide="home" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">首页</span>
+    </a>
+    <a href="messages.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-primary" aria-current="page" id="nav-messages">
+      <i data-lucide="message-circle" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">消息</span>
+    </a>
+    <a href="statistics.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" id="nav-statistics">
+      <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">统计</span>
+    </a>
+    <a href="settings.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" id="nav-settings">
+      <i data-lucide="settings" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">设置</span>
+    </a>
+  </nav>
+  <!-- @nav:end 底部 TabBar 导航 -->
+
+  <!-- 时间选择弹窗（隐藏） -->
+  <div id="time-picker-modal" class="time-picker-modal hidden">
+    <div class="time-picker-content">
+      <div class="flex items-center justify-between mb-4">
+        <p id="picker-title" class="text-base font-semibold text-on-surface">选择时间</p>
+        <button id="btn-close-picker" class="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded-full hover:bg-surface-container transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="flex gap-4 mb-6">
+        <div class="flex-1">
+          <label class="text-xs text-on-surface-variant block mb-2 text-center">时</label>
+          <div class="time-scroll-container h-32 bg-surface-container rounded-xl overflow-hidden">
+            <div id="hour-scroll" class="time-scroll py-2">
+              <!-- 小时选项将通过 JS 生成 -->
+            </div>
+          </div>
+        </div>
+        <div class="flex-1">
+          <label class="text-xs text-on-surface-variant block mb-2 text-center">分</label>
+          <div class="time-scroll-container h-32 bg-surface-container rounded-xl overflow-hidden">
+            <div id="minute-scroll" class="time-scroll py-2">
+              <!-- 分钟选项将通过 JS 生成 -->
+            </div>
+          </div>
+        </div>
+      </div>
+      <button id="btn-confirm-time" class="w-full bg-primary text-on-primary py-3 rounded-xl text-base font-semibold hover:opacity-90 active:scale-[0.98] transition-all">
+        确认
+      </button>
+    </div>
+  </div>
+
+  <!-- 添加例外联系人弹窗（隐藏） -->
+  <div id="add-exception-modal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-end">
+    <div class="bg-surface rounded-t-2xl w-full max-h-[70vh] overflow-y-auto p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <div class="flex items-center justify-between mb-6">
+        <p class="text-lg font-semibold text-on-surface">添加例外</p>
+        <button id="btn-close-exception-modal" class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- 搜索框 -->
+      <div class="relative mb-4">
+        <i data-lucide="search" class="w-5 h-5 text-on-surface-variant absolute left-4 top-1/2 -translate-y-1/2"></i>
+        <input type="text" id="search-exception" class="w-full bg-surface-container border-none rounded-xl pl-12 pr-4 py-3 text-base text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" placeholder="搜索联系人或群聊">
+      </div>
+
+      <!-- 联系人列表 -->
+      <div class="space-y-2">
+        <!-- 可添加的联系人-1 -->
+        <div class="flex items-center gap-3 p-3 bg-surface hover:bg-surface-container rounded-xl cursor-pointer transition-colors" data-type="contact" data-id="contact-4">
+          <div class="w-10 h-10 rounded-full bg-secondary/30 flex items-center justify-center flex-shrink-0">
+            <span class="text-sm font-bold text-secondary">赵</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface truncate">赵晓丽（同事）</p>
+            <p class="text-xs text-on-surface-variant">联系人</p>
+          </div>
+          <i data-lucide="plus-circle" class="w-5 h-5 text-primary"></i>
+        </div>
+
+        <!-- 可添加的联系人-2 -->
+        <div class="flex items-center gap-3 p-3 bg-surface hover:bg-surface-container rounded-xl cursor-pointer transition-colors" data-type="group" data-id="group-3">
+          <div class="w-10 h-10 rounded-full bg-primary/30 flex items-center justify-center flex-shrink-0">
+            <i data-lucide="users" class="w-4 h-4 text-primary"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface truncate">好友群</p>
+            <p class="text-xs text-on-surface-variant">群聊</p>
+          </div>
+          <i data-lucide="plus-circle" class="w-5 h-5 text-primary"></i>
+        </div>
+
+        <!-- 可添加的联系人-3 -->
+        <div class="flex items-center gap-3 p-3 bg-surface hover:bg-surface-container rounded-xl cursor-pointer transition-colors" data-type="contact" data-id="contact-5">
+          <div class="w-10 h-10 rounded-full bg-warning/30 flex items-center justify-center flex-shrink-0">
+            <span class="text-sm font-bold text-warning">陈</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface truncate">陈思思（客户）</p>
+            <p class="text-xs text-on-surface-variant">联系人</p>
+          </div>
+          <i data-lucide="plus-circle" class="w-5 h-5 text-primary"></i>
+        </div>
+
+        <!-- 可添加的群聊-1 -->
+        <div class="flex items-center gap-3 p-3 bg-surface hover:bg-surface-container rounded-xl cursor-pointer transition-colors" data-type="group" data-id="group-4">
+          <div class="w-10 h-10 rounded-full bg-success/30 flex items-center justify-center flex-shrink-0">
+            <i data-lucide="message-circle" class="w-4 h-4 text-success"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface truncate">产品反馈群</p>
+            <p class="text-xs text-on-surface-variant">群聊</p>
+          </div>
+          <i data-lucide="plus-circle" class="w-5 h-5 text-primary"></i>
+        </div>
+
+        <!-- 可添加的联系人-4 -->
+        <div class="flex items-center gap-3 p-3 bg-surface hover:bg-surface-container rounded-xl cursor-pointer transition-colors" data-type="contact" data-id="contact-6">
+          <div class="w-10 h-10 rounded-full bg-info/30 flex items-center justify-center flex-shrink-0">
+            <span class="text-sm font-bold text-info">周</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-on-surface truncate">周杰（紧急联系人）</p>
+            <p class="text-xs text-on-surface-variant">联系人</p>
+          </div>
+          <i data-lucide="plus-circle" class="w-5 h-5 text-primary"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示（隐藏） -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-surface-container-highest text-on-surface px-4 py-3 rounded-xl shadow-float z-[200] hidden transition-all">
+    <p id="toast-message" class="text-sm font-medium"></p>
+  </div>
+
+  <script>
+    // 导航函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+
+    // Toast 提示
+    function showToast(message, duration) {
+      var toast = $('#toast');
+      var toastMsg = $('#toast-message');
+      toastMsg.text(message);
+      toast.removeClass('hidden').addClass('animate-in');
+      setTimeout(function() {
+        toast.addClass('hidden').removeClass('animate-in');
+      }, duration || 2000);
+    }
+
+    $(function() {
+      // 返回按钮
+      $('#btn-back').on('click', function() {
+        navBack();
+      });
+
+      // TabBar 导航
+      $('#nav-home').on('click', function(e) {
+        e.preventDefault();
+        navReset('home.html');
+      });
+      $('#nav-messages').on('click', function(e) {
+        e.preventDefault();
+        navReset('messages.html');
+      });
+      $('#nav-statistics').on('click', function(e) {
+        e.preventDefault();
+        navReset('statistics.html');
+      });
+      $('#nav-settings').on('click', function(e) {
+        e.preventDefault();
+        navReset('settings.html');
+      });
+
+      // 全局免打扰开关
+      $('#toggle-global').on('click', function() {
+        var $this = $(this);
+        var isEnabled = $this.data('enabled');
+        isEnabled = !isEnabled;
+        $this.data('enabled', isEnabled);
+        if (isEnabled) {
+          $this.addClass('active');
+        } else {
+          $this.removeClass('active');
+        }
+        showToast(isEnabled ? '全局免打扰已开启' : '全局免打扰已关闭');
+      });
+
+      // 工作日开关
+      $('#toggle-weekday').on('click', function() {
+        var $this = $(this);
+        var isEnabled = $this.data('enabled');
+        isEnabled = !isEnabled;
+        $this.data('enabled', isEnabled);
+        if (isEnabled) {
+          $this.addClass('active');
+        } else {
+          $this.removeClass('active');
+        }
+      });
+
+      // 周末开关
+      $('#toggle-weekend').on('click', function() {
+        var $this = $(this);
+        var isEnabled = $this.data('enabled');
+        isEnabled = !isEnabled;
+        $this.data('enabled', isEnabled);
+        if (isEnabled) {
+          $this.addClass('active');
+          $('#weekend-settings').removeClass('hidden');
+        } else {
+          $this.removeClass('active');
+          $('#weekend-settings').addClass('hidden');
+        }
+      });
+
+      // 时间选择器相关变量
+      var currentPickerTarget = null;
+      var selectedHour = 12;
+      var selectedMinute = 0;
+
+      // 生成时间选项
+      function generateTimeOptions() {
+        var hourHtml = '';
+        for (var i = 0; i < 24; i++) {
+          hourHtml += '<div class="time-option px-4 py-2 text-center cursor-pointer text-on-surface hover:bg-primary/20 rounded-lg transition-colors" data-value="' + i + '">' + (i < 10 ? '0' : '') + i + '</div>';
+        }
+        $('#hour-scroll').html(hourHtml);
+
+        var minuteHtml = '';
+        for (var i = 0; i < 60; i += 5) {
+          minuteHtml += '<div class="time-option px-4 py-2 text-center cursor-pointer text-on-surface hover:bg-primary/20 rounded-lg transition-colors" data-value="' + i + '">' + (i < 10 ? '0' : '') + i + '</div>';
+        }
+        $('#minute-scroll').html(minuteHtml);
+      }
+      generateTimeOptions();
+
+      // 点击时间输入框打开选择器
+      $('.time-input').on('click', function() {
+        var target = $(this).data('target');
+        var inputId = $(this).attr('id');
+        var currentValue = $(this).val();
+        var parts = currentValue.split(':');
+        selectedHour = parseInt(parts[0], 10);
+        selectedMinute = parseInt(parts[1], 10);
+
+        currentPickerTarget = inputId;
+        $('#picker-title').text('选择' + (inputId.includes('weekday') ? '工作日' : '周末') + (inputId.includes('start') ? '开始' : '结束') + '时间');
+        $('#time-picker-modal').removeClass('hidden');
+
+        // 更新选中状态
+        $('#hour-scroll .time-option').removeClass('bg-primary/30 text-primary font-bold');
+        $('#hour-scroll .time-option[data-value="' + selectedHour + '"]').addClass('bg-primary/30 text-primary font-bold');
+        $('#minute-scroll .time-option').removeClass('bg-primary/30 text-primary font-bold');
+        $('#minute-scroll .time-option[data-value="' + selectedMinute + '"]').addClass('bg-primary/30 text-primary font-bold');
+      });
+
+      // 小时选择
+      $('#hour-scroll').on('click', '.time-option', function() {
+        selectedHour = parseInt($(this).data('value'), 10);
+        $('#hour-scroll .time-option').removeClass('bg-primary/30 text-primary font-bold');
+        $(this).addClass('bg-primary/30 text-primary font-bold');
+      });
+
+      // 分钟选择
+      $('#minute-scroll').on('click', '.time-option', function() {
+        selectedMinute = parseInt($(this).data('value'), 10);
+        $('#minute-scroll .time-option').removeClass('bg-primary/30 text-primary font-bold');
+        $(this).addClass('bg-primary/30 text-primary font-bold');
+      });
+
+      // 确认时间选择
+      $('#btn-confirm-time').on('click', function() {
+        var hourStr = selectedHour < 10 ? '0' + selectedHour : '' + selectedHour;
+        var minuteStr = selectedMinute < 10 ? '0' + selectedMinute : '' + selectedMinute;
+        $('#' + currentPickerTarget).val(hourStr + ':' + minuteStr);
+        $('#time-picker-modal').addClass('hidden');
+        lucide.createIcons();
+      });
+
+      // 关闭时间选择器
+      $('#btn-close-picker').on('click', function() {
+        $('#time-picker-modal').addClass('hidden');
+      });
+      $('#time-picker-modal').on('click', function(e) {
+        if ($(e.target).is('#time-picker-modal')) {
+          $(this).addClass('hidden');
+        }
+      });
+
+      // 删除例外联系人
+      $('#exception-list').on('click', '.btn-remove-exception', function(e) {
+        e.stopPropagation();
+        var id = $(this).data('id');
+        var $item = $(this).closest('[data-id]');
+        $item.fadeOut(300, function() {
+          $(this).remove();
+          showToast('已移除例外联系人');
+        });
+      });
+
+      // 打开添加例外弹窗
+      $('#btn-add-exception').on('click', function() {
+        $('#add-exception-modal').removeClass('hidden');
+        lucide.createIcons();
+      });
+
+      // 关闭添加例外弹窗
+      $('#btn-close-exception-modal').on('click', function() {
+        $('#add-exception-modal').addClass('hidden');
+      });
+      $('#add-exception-modal').on('click', function(e) {
+        if ($(e.target).is('#add-exception-modal')) {
+          $(this).addClass('hidden');
+        }
+      });
+
+      // 添加例外联系人
+      $('#add-exception-modal .bg-surface').on('click', function() {
+        var type = $(this).data('type');
+        var id = $(this).data('id');
+        var name = $(this).find('.text-sm.font-medium').text();
+        var category = $(this).find('.text-xs.text-on-surface-variant').text();
+
+        // 模拟添加到列表
+        var avatarColor, avatarIcon;
+        if (type === 'contact') {
+          var firstChar = name.charAt(0);
+          var colors = ['primary', 'secondary', 'success', 'warning', 'error', 'info'];
+          var color = colors[Math.floor(Math.random() * colors.length)];
+          avatarColor = color;
+          avatarIcon = null;
+        } else {
+          avatarColor = 'info';
+          avatarIcon = '<i data-lucide="users" class="w-4 h-4"></i>';
+        }
+
+        var newItem = '<div class="flex items-center gap-3 p-3 bg-surface-container rounded-lg" data-id="' + id + '">' +
+          '<div class="w-9 h-9 rounded-full bg-' + avatarColor + '/30 flex items-center justify-center flex-shrink-0">' +
+          (avatarIcon || '<span class="text-xs font-bold text-' + avatarColor + '">' + name.charAt(0) + '</span>') +
+          '</div>' +
+          '<div class="flex-1 min-w-0">' +
+          '<p class="text-sm font-medium text-on-surface truncate">' + name + '</p>' +
+          '<p class="text-xs text-on-surface-variant">' + category + ' · 优先接收</p>' +
+          '</div>' +
+          '<button class="btn-remove-exception w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-error active:scale-95 transition-all" data-id="' + id + '">' +
+          '<i data-lucide="x" class="w-4 h-4"></i>' +
+          '</button>' +
+          '</div>';
+
+        $('#exception-list').append(newItem);
+        lucide.createIcons();
+        $('#add-exception-modal').addClass('hidden');
+        showToast('已添加 ' + name);
+      });
+
+      // 保存设置
+      $('#btn-save').on('click', function() {
+        var globalEnabled = $('#toggle-global').data('enabled');
+        var weekdayEnabled = $('#toggle-weekday').data('enabled');
+        var weekendEnabled = $('#toggle-weekend').data('enabled');
+        var weekdayStart = $('#weekday-start').val();
+        var weekdayEnd = $('#weekday-end').val();
+        var weekendStart = $('#weekend-start').val();
+        var weekendEnd = $('#weekend-end').val();
+
+        console.log('保存设置:', {
+          globalEnabled: globalEnabled,
+          weekday: {
+            enabled: weekdayEnabled,
+            start: weekdayStart,
+            end: weekdayEnd
+          },
+          weekend: {
+            enabled: weekendEnabled,
+            start: weekendStart,
+            end: weekendEnd
+          },
+          exceptions: $('#exception-list [data-id]').map(function() {
+            return $(this).data('id');
+          }).get()
+        });
+
+        showToast('设置已保存', 2000);
+      });
+    });
+  </script>
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

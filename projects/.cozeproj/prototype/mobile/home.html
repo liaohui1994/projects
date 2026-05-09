@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #3D2D80;
+      --color-on-primary:           #ffffff;
+      --color-secondary:            #69E7FF;
+      --color-secondary-container:  #1A4A5C;
+      --color-on-secondary:         #003344;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface:                    rgba(255,255,255,0.03);
+      --color-surface-container-lowest:   #070A14;
+      --color-surface-container:          rgba(255,255,255,0.05);
+      --color-surface-container-low:      rgba(255,255,255,0.03);
+      --color-surface-container-high:     rgba(255,255,255,0.08);
+      --color-surface-container-highest:  rgba(255,255,255,0.12);
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B6B;
+      --color-warning:  #FFB84D;
+      --color-info:     #69E7FF;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.5rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 24px rgba(124,92,255,0.08), 0 1px 2px rgba(0,0,0,0.3);
+      --shadow-float:  0 8px 32px rgba(124,92,255,0.12), 0 2px 8px rgba(0,0,0,0.4);
+      --shadow-dialog: 0 20px 60px rgba(0,0,0,0.5);
+      /* === 字体 === */
+      --font-sans: "Inter", "SF Pro Display", "Manrope", system-ui, -apple-system, "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, -apple-system, "Noto Sans SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-card {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    /* 发光效果 */
+    .glow-primary {
+      box-shadow: 0 0 20px rgba(124,92,255,0.3), 0 0 40px rgba(124,92,255,0.1);
+    }
+    .glow-secondary {
+      box-shadow: 0 0 20px rgba(105,231,255,0.3), 0 0 40px rgba(105,231,255,0.1);
+    }
+    /* 渐变背景 */
+    .gradient-bg {
+      background: linear-gradient(135deg, #070A14 0%, #0D1528 50%, #070A14 100%);
+    }
+    /* 状态标签发光 */
+    .status-glow-success {
+      box-shadow: 0 0 8px rgba(98,250,211,0.4);
+    }
+    .status-glow-warning {
+      box-shadow: 0 0 8px rgba(255,184,77,0.4);
+    }
+    .status-glow-error {
+      box-shadow: 0 0 8px rgba(255,107,107,0.4);
+    }
+    /* 滚动条样式 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+    }
+    /* 开关样式 */
+    .toggle-switch {
+      position: relative;
+      width: 52px;
+      height: 28px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 14px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+    .toggle-switch.active {
+      background: #7C5CFF;
+    }
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 24px;
+      height: 24px;
+      background: #fff;
+      border-radius: 12px;
+      transition: transform 0.3s ease;
+    }
+    .toggle-switch.active::after {
+      transform: translateX(24px);
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans gradient-bg">
+
+  <!-- @nav:start 底部 TabBar 导航 -->
+  <nav id="tabbar" class="fixed bottom-0 left-0 right-0 z-40 bg-surface/90 backdrop-blur-lg border-t border-outline-variant/20
+                          flex justify-around items-center h-14 pb-[env(safe-area-inset-bottom)]">
+    <a href="#" id="nav-home" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-primary" aria-current="page">
+      <i data-lucide="home" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">首页</span>
+    </a>
+    <a href="#" id="nav-rules" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors">
+      <i data-lucide="list-filter" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">规则</span>
+    </a>
+    <a href="#" id="nav-statistics" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors">
+      <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">统计</span>
+    </a>
+    <a href="#" id="nav-settings" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors">
+      <i data-lucide="user-circle" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">我的</span>
+    </a>
+  </nav>
+  <!-- @nav:end 底部 TabBar 导航 -->
+
+  <main class="flex-1 overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <!-- @main-content:start 页面内容 -->
+    
+    <!-- 连接状态指示器 -->
+    <div class="px-4 pt-4">
+      <div id="connection-status" class="glass-card rounded-xl px-4 py-2.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div id="status-dot" class="w-2.5 h-2.5 rounded-full bg-success status-glow-success"></div>
+          <span class="text-sm text-on-surface">企业微信已连接</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-on-surface-variant">5 个账号在线</span>
+          <i data-lucide="wifi" class="w-4 h-4 text-success"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- 自动回复总开关 -->
+    <div class="px-4 mt-4">
+      <div class="glass-card rounded-xl p-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
+            <i data-lucide="bot" class="w-5 h-5 text-primary"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold text-on-surface">自动回复助手</h3>
+            <p class="text-xs text-on-surface-variant mt-0.5">小初的企业微信</p>
+          </div>
+        </div>
+        <div id="main-toggle" class="toggle-switch active" role="switch" aria-checked="true" tabindex="0"></div>
+      </div>
+    </div>
+
+    <!-- 核心数据概览 -->
+    <div class="px-4 mt-4">
+      <h2 class="text-xs font-medium text-on-surface-variant mb-3 uppercase tracking-wider">今日数据</h2>
+      <div class="grid grid-cols-3 gap-3">
+        <!-- 数据卡片1：今日自动回复数 -->
+        <div class="glass-card rounded-xl p-3.5 text-center">
+          <div class="w-9 h-9 mx-auto rounded-lg bg-primary/15 flex items-center justify-center mb-2">
+            <i data-lucide="message-circle" class="w-4.5 h-4.5 text-primary"></i>
+          </div>
+          <p class="text-xl font-bold text-on-surface">1,284</p>
+          <p class="text-[10px] text-on-surface-variant mt-1">自动回复数</p>
+        </div>
+        <!-- 数据卡片2：触发成功率 -->
+        <div class="glass-card rounded-xl p-3.5 text-center">
+          <div class="w-9 h-9 mx-auto rounded-lg bg-success/15 flex items-center justify-center mb-2">
+            <i data-lucide="trending-up" class="w-4.5 h-4.5 text-success"></i>
+          </div>
+          <p class="text-xl font-bold text-on-surface">94.2<span class="text-xs">%</span></p>
+          <p class="text-[10px] text-on-surface-variant mt-1">触发成功率</p>
+        </div>
+        <!-- 数据卡片3：在线账号数 -->
+        <div class="glass-card rounded-xl p-3.5 text-center">
+          <div class="w-9 h-9 mx-auto rounded-lg bg-info/15 flex items-center justify-center mb-2">
+            <i data-lucide="users" class="w-4.5 h-4.5 text-info"></i>
+          </div>
+          <p class="text-xl font-bold text-on-surface">5</p>
+          <p class="text-[10px] text-on-surface-variant mt-1">在线账号数</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 快捷入口卡片 -->
+    <div class="px-4 mt-6">
+      <h2 class="text-xs font-medium text-on-surface-variant mb-3 uppercase tracking-wider">快捷入口</h2>
+      <div class="grid grid-cols-3 gap-3">
+        <!-- 快捷入口1：规则管理 -->
+        <div id="card-rules" class="glass-card rounded-xl p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-surface-container-high active:scale-[0.98] transition-all">
+          <div class="w-11 h-11 rounded-xl bg-primary/20 flex items-center justify-center">
+            <i data-lucide="list-filter" class="w-5 h-5 text-primary"></i>
+          </div>
+          <span class="text-xs font-medium text-on-surface">规则管理</span>
+        </div>
+        <!-- 快捷入口2：模板中心 -->
+        <div id="card-templates" class="glass-card rounded-xl p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-surface-container-high active:scale-[0.98] transition-all">
+          <div class="w-11 h-11 rounded-xl bg-secondary/20 flex items-center justify-center">
+            <i data-lucide="layout-grid" class="w-5 h-5 text-secondary"></i>
+          </div>
+          <span class="text-xs font-medium text-on-surface">模板中心</span>
+        </div>
+        <!-- 快捷入口3：话术组 -->
+        <div id="card-script-groups" class="glass-card rounded-xl p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-surface-container-high active:scale-[0.98] transition-all">
+          <div class="w-11 h-11 rounded-xl bg-warning/20 flex items-center justify-center">
+            <i data-lucide="message-square-text" class="w-5 h-5 text-warning"></i>
+          </div>
+          <span class="text-xs font-medium text-on-surface">话术组</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 最近消息记录预览 -->
+    <div class="px-4 mt-6 mb-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xs font-medium text-on-surface-variant uppercase tracking-wider">最近消息</h2>
+        <a href="#" id="link-messages" class="text-xs text-primary hover:text-primary/80 transition-colors">查看全部</a>
+      </div>
+      <div class="glass-card rounded-xl overflow-hidden">
+        <!-- 消息记录1 -->
+        <div class="px-4 py-3 flex items-start gap-3 border-b border-outline-variant/10">
+          <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
+            <span class="text-xs font-bold text-primary">张</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-on-surface">张三（客服1）</span>
+              <span class="text-[10px] text-on-surface-variant">刚刚</span>
+            </div>
+            <p class="text-xs text-on-surface-variant mt-0.5 truncate">您好，请问产品什么时候发货？</p>
+            <div class="flex items-center gap-1.5 mt-1.5">
+              <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-success/15 text-success">已回复</span>
+              <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-surface-container text-on-surface-variant">发货咨询</span>
+            </div>
+          </div>
+        </div>
+        <!-- 消息记录2 -->
+        <div class="px-4 py-3 flex items-start gap-3 border-b border-outline-variant/10">
+          <div class="w-8 h-8 rounded-full bg-secondary/20 flex items-center justify-center flex-shrink-0">
+            <span class="text-xs font-bold text-secondary">李</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-on-surface">李四（客服2）</span>
+              <span class="text-[10px] text-on-surface-variant">5分钟前</span>
+            </div>
+            <p class="text-xs text-on-surface-variant mt-0.5 truncate">我想咨询一下退换货政策</p>
+            <div class="flex items-center gap-1.5 mt-1.5">
+              <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-success/15 text-success">已回复</span>
+              <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-surface-container text-on-surface-variant">退换货</span>
+            </div>
+          </div>
+        </div>
+        <!-- 消息记录3 -->
+        <div class="px-4 py-3 flex items-start gap-3 border-b border-outline-variant/10">
+          <div class="w-8 h-8 rounded-full bg-warning/20 flex items-center justify-center flex-shrink-0">
+            <span class="text-xs font-bold text-warning">王</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-on-surface">王五（客服1）</span>
+              <span class="text-[10px] text-on-surface-variant">10分钟前</span>
+            </div>
+            <p class="text-xs text-on-surface-variant mt-0.5 truncate">产品有优惠活动吗？</p>
+            <div class="flex items-center gap-1.5 mt-1.5">
+              <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-warning/15 text-warning">待处理</span>
+              <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-surface-container text-on-surface-variant">优惠咨询</span>
+            </div>
+          </div>
+        </div>
+        <!-- 消息记录4 -->
+        <div class="px-4 py-3 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-full bg-info/20 flex items-center justify-center flex-shrink-0">
+            <span class="text-xs font-bold text-info">赵</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-on-surface">赵六（客服3）</span>
+              <span class="text-[10px] text-on-surface-variant">15分钟前</span>
+            </div>
+            <p class="text-xs text-on-surface-variant mt-0.5 truncate">你们的地址在哪里？</p>
+            <div class="flex items-center gap-1.5 mt-1.5">
+              <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-success/15 text-success">已回复</span>
+              <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-surface-container text-on-surface-variant">地址咨询</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- @main-content:end 页面内容 -->
+  </main>
+
+  <script>
+    // 导航辅助函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function() {
+      // TabBar 导航切换
+      $('#nav-home').on('click', function(e) {
+        e.preventDefault();
+        navReset('home.html');
+      });
+      $('#nav-rules').on('click', function(e) {
+        e.preventDefault();
+        navReset('rules.html');
+      });
+      $('#nav-statistics').on('click', function(e) {
+        e.preventDefault();
+        navReset('statistics.html');
+      });
+      $('#nav-settings').on('click', function(e) {
+        e.preventDefault();
+        navReset('settings.html');
+      });
+
+      // 快捷入口卡片点击
+      $('#card-rules').on('click', function() {
+        navPush('rules.html');
+      });
+      $('#card-templates').on('click', function() {
+        navPush('templates.html');
+      });
+      $('#card-script-groups').on('click', function() {
+        navPush('script-groups.html');
+      });
+
+      // 查看全部消息
+      $('#link-messages').on('click', function(e) {
+        e.preventDefault();
+        navPush('messages.html');
+      });
+
+      // 自动回复总开关
+      $('#main-toggle').on('click', function() {
+        var $toggle = $(this);
+        var isActive = $toggle.hasClass('active');
+        $toggle.toggleClass('active');
+        $toggle.attr('aria-checked', !isActive);
+        
+        // 更新连接状态显示
+        if (!isActive) {
+          $('#status-dot').removeClass('bg-error').addClass('bg-success status-glow-success');
+          $('#connection-status').find('.text-sm').text('企业微信已连接');
+          console.log('[自动回复] 已开启');
+        } else {
+          $('#status-dot').removeClass('bg-success status-glow-success').addClass('bg-error status-glow-error');
+          $('#connection-status').find('.text-sm').text('自动回复已关闭');
+          console.log('[自动回复] 已关闭');
+        }
+      });
+
+      // 键盘支持
+      $('#main-toggle').on('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          $(this).trigger('click');
+        }
+      });
+    });
+  </script>
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

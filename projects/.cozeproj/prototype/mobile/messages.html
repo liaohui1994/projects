@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #3D2D80;
+      --color-on-primary:           #ffffff;
+      --color-secondary:            #69E7FF;
+      --color-secondary-container:  #1A4A5C;
+      --color-on-secondary:         #003344;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface:                    rgba(255,255,255,0.03);
+      --color-surface-container-lowest:   #070A14;
+      --color-surface-container:          rgba(255,255,255,0.05);
+      --color-surface-container-low:      rgba(255,255,255,0.03);
+      --color-surface-container-high:     rgba(255,255,255,0.08);
+      --color-surface-container-highest:  rgba(255,255,255,0.12);
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B6B;
+      --color-warning:  #FFB84D;
+      --color-info:     #69E7FF;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.5rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 24px rgba(124,92,255,0.08), 0 1px 2px rgba(0,0,0,0.3);
+      --shadow-float:  0 8px 32px rgba(124,92,255,0.12), 0 2px 8px rgba(0,0,0,0.4);
+      --shadow-dialog: 0 20px 60px rgba(0,0,0,0.5);
+      /* === 字体 === */
+      --font-sans: "Inter", "SF Pro Display", "Manrope", system-ui, -apple-system, "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, -apple-system, "Noto Sans SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-card {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    /* 发光效果 */
+    .glow-primary {
+      box-shadow: 0 0 20px rgba(124,92,255,0.3), 0 0 40px rgba(124,92,255,0.1);
+    }
+    .glow-secondary {
+      box-shadow: 0 0 20px rgba(105,231,255,0.3), 0 0 40px rgba(105,231,255,0.1);
+    }
+    /* 渐变背景 */
+    .gradient-bg {
+      background: linear-gradient(135deg, #070A14 0%, #0D1528 50%, #070A14 100%);
+    }
+    /* 状态标签发光 */
+    .status-glow-success {
+      box-shadow: 0 0 8px rgba(98,250,211,0.4);
+    }
+    .status-glow-warning {
+      box-shadow: 0 0 8px rgba(255,184,77,0.4);
+    }
+    .status-glow-error {
+      box-shadow: 0 0 8px rgba(255,107,107,0.4);
+    }
+    /* 滚动条样式 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+    }
+    /* 筛选标签样式 */
+    .filter-tab {
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #9AA7C7;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      transition: all 0.2s;
+    }
+    .filter-tab.active {
+      color: #ffffff;
+      background: rgba(124,92,255,0.25);
+      border-color: rgba(124,92,255,0.5);
+    }
+    .filter-tab:hover:not(.active) {
+      background: rgba(255,255,255,0.08);
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans gradient-bg">
+
+  <!-- 顶部 Header -->
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4">
+    <button class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full
+                   hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="arrow-left" class="w-5 h-5"></i>
+    </button>
+    <h1 class="text-base font-semibold text-on-surface">消息记录</h1>
+    <button class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full
+                   hover:bg-surface-container transition-colors">
+      <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+    </button>
+  </header>
+
+  <main class="overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <!-- 搜索框 -->
+    <div class="px-4 pt-2 pb-4">
+      <div class="relative">
+        <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant"></i>
+        <input type="text" id="search-input" placeholder="搜索联系人、规则或内容..." 
+               class="w-full bg-surface-container border-none rounded-xl pl-11 pr-4 py-3 text-sm
+                      text-on-surface placeholder:text-on-surface-variant/50
+                      focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors">
+      </div>
+    </div>
+
+    <!-- 筛选标签 -->
+    <div class="px-4 pb-4">
+      <div class="flex gap-2 overflow-x-auto scrollbar-hide" id="filter-tabs">
+        <button class="filter-tab active whitespace-nowrap" data-filter="all">全部</button>
+        <button class="filter-tab whitespace-nowrap" data-filter="auto">自动回复</button>
+        <button class="filter-tab whitespace-nowrap" data-filter="manual">手动触发</button>
+        <button class="filter-tab whitespace-nowrap" data-filter="failed">发送失败</button>
+      </div>
+    </div>
+
+    <!-- 消息记录列表 -->
+    <div class="px-4 space-y-3" id="message-list">
+      
+      <!-- 列表-消息记录1：自动回复 - 成功 -->
+      <div class="bg-surface-container-high rounded-xl p-4" data-type="auto" data-status="success">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+              <i data-lucide="bot" class="w-4 h-4 text-primary"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-on-surface">张三</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-primary/20 text-primary">自动回复</span>
+              </div>
+              <span class="text-xs text-on-surface-variant">2024-01-15 14:32:18</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-success/15">
+            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-success"></i>
+            <span class="text-xs font-medium text-success">已送达</span>
+          </div>
+        </div>
+        <div class="pl-10">
+          <div class="mb-2">
+            <span class="text-xs text-on-surface-variant">触发规则：</span>
+            <span class="text-xs text-primary">上班时间自动回复</span>
+          </div>
+          <div class="bg-surface-container rounded-lg p-3">
+            <p class="text-sm text-on-surface leading-relaxed">您好，我现在正在忙碌中，看到消息后会尽快回复您。如有紧急事项，请拨打我的手机。谢谢理解！</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-消息记录2：手动触发 - 成功 -->
+      <div class="bg-surface-container-high rounded-xl p-4" data-type="manual" data-status="success">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-secondary/20 flex items-center justify-center">
+              <i data-lucide="mouse-pointer-click" class="w-4 h-4 text-secondary"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-on-surface">工作群 (12人)</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-secondary/20 text-secondary">手动触发</span>
+              </div>
+              <span class="text-xs text-on-surface-variant">2024-01-15 13:45:02</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-success/15">
+            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-success"></i>
+            <span class="text-xs font-medium text-success">已送达</span>
+          </div>
+        </div>
+        <div class="pl-10">
+          <div class="mb-2">
+            <span class="text-xs text-on-surface-variant">触发规则：</span>
+            <span class="text-xs text-secondary">节假日祝福模板</span>
+          </div>
+          <div class="bg-surface-container rounded-lg p-3">
+            <p class="text-sm text-on-surface leading-relaxed">🎉 春节将至，祝大家新春快乐，阖家幸福！感谢大家过去一年的辛勤付出，新的一年我们继续携手共进！</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-消息记录3：自动回复 - 失败 -->
+      <div class="bg-surface-container-high rounded-xl p-4" data-type="auto" data-status="failed">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+              <i data-lucide="bot" class="w-4 h-4 text-primary"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-on-surface">李四</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-primary/20 text-primary">自动回复</span>
+              </div>
+              <span class="text-xs text-on-surface-variant">2024-01-15 11:20:45</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-error/15">
+            <i data-lucide="x-circle" class="w-3.5 h-3.5 text-error"></i>
+            <span class="text-xs font-medium text-error">发送失败</span>
+          </div>
+        </div>
+        <div class="pl-10">
+          <div class="mb-2">
+            <span class="text-xs text-on-surface-variant">触发规则：</span>
+            <span class="text-xs text-primary">关键词回复-快递查询</span>
+          </div>
+          <div class="bg-surface-container rounded-lg p-3">
+            <p class="text-sm text-on-surface leading-relaxed">您好，您的快递正在派送中，预计今日下午5点前送达。快递员：小王，电话：138****8888。</p>
+          </div>
+          <div class="mt-2 flex items-center gap-2 text-xs text-error">
+            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+            <span>该用户已开启消息免打扰</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-消息记录4：手动触发 - 成功 -->
+      <div class="bg-surface-container-high rounded-xl p-4" data-type="manual" data-status="success">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-secondary/20 flex items-center justify-center">
+              <i data-lucide="mouse-pointer-click" class="w-4 h-4 text-secondary"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-on-surface">王五</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-secondary/20 text-secondary">手动触发</span>
+              </div>
+              <span class="text-xs text-on-surface-variant">2024-01-15 10:15:33</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-success/15">
+            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-success"></i>
+            <span class="text-xs font-medium text-success">已送达</span>
+          </div>
+        </div>
+        <div class="pl-10">
+          <div class="mb-2">
+            <span class="text-xs text-on-surface-variant">触发规则：</span>
+            <span class="text-xs text-secondary">会议提醒模板</span>
+          </div>
+          <div class="bg-surface-container rounded-lg p-3">
+            <p class="text-sm text-on-surface leading-relaxed">【会议提醒】下午3点将召开产品评审会议，请各部门负责人准时参加，地点：会议室A。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-消息记录5：自动回复 - 成功 -->
+      <div class="bg-surface-container-high rounded-xl p-4" data-type="auto" data-status="success">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+              <i data-lucide="bot" class="w-4 h-4 text-primary"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-on-surface">家人群 (8人)</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-primary/20 text-primary">自动回复</span>
+              </div>
+              <span class="text-xs text-on-surface-variant">2024-01-14 22:08:11</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-success/15">
+            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-success"></i>
+            <span class="text-xs font-medium text-success">已送达</span>
+          </div>
+        </div>
+        <div class="pl-10">
+          <div class="mb-2">
+            <span class="text-xs text-on-surface-variant">触发规则：</span>
+            <span class="text-xs text-primary">晚间免打扰自动回复</span>
+          </div>
+          <div class="bg-surface-container rounded-lg p-3">
+            <p class="text-sm text-on-surface leading-relaxed">晚上好！我已开启休息模式，将在明早9点后统一回复消息。如有急事请电话联系。晚安~ 🌙</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-消息记录6：自动回复 - 失败 -->
+      <div class="bg-surface-container-high rounded-xl p-4" data-type="auto" data-status="failed">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+              <i data-lucide="bot" class="w-4 h-4 text-primary"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-on-surface">赵六</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-primary/20 text-primary">自动回复</span>
+              </div>
+              <span class="text-xs text-on-surface-variant">2024-01-14 18:55:29</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-error/15">
+            <i data-lucide="x-circle" class="w-3.5 h-3.5 text-error"></i>
+            <span class="text-xs font-medium text-error">发送失败</span>
+          </div>
+        </div>
+        <div class="pl-10">
+          <div class="mb-2">
+            <span class="text-xs text-on-surface-variant">触发规则：</span>
+            <span class="text-xs text-primary">欢迎新客户自动回复</span>
+          </div>
+          <div class="bg-surface-container rounded-lg p-3">
+            <p class="text-sm text-on-surface leading-relaxed">欢迎加入！很高兴为您提供服务。请问有什么可以帮到您的？</p>
+          </div>
+          <div class="mt-2 flex items-center gap-2 text-xs text-error">
+            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+            <span>用户已不是您的好友</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-消息记录7：手动触发 - 成功 -->
+      <div class="bg-surface-container-high rounded-xl p-4" data-type="manual" data-status="success">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-secondary/20 flex items-center justify-center">
+              <i data-lucide="mouse-pointer-click" class="w-4 h-4 text-secondary"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-on-surface">客户群 (25人)</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-secondary/20 text-secondary">手动触发</span>
+              </div>
+              <span class="text-xs text-on-surface-variant">2024-01-14 15:30:00</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-success/15">
+            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-success"></i>
+            <span class="text-xs font-medium text-success">已送达</span>
+          </div>
+        </div>
+        <div class="pl-10">
+          <div class="mb-2">
+            <span class="text-xs text-on-surface-variant">触发规则：</span>
+            <span class="text-xs text-secondary">产品上新通知</span>
+          </div>
+          <div class="bg-surface-container rounded-lg p-3">
+            <p class="text-sm text-on-surface leading-relaxed">🆕 新品上线！轻奢系列真皮手包现已开售，首发期间享8折优惠，扫码即可购买~</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-消息记录8：自动回复 - 成功 -->
+      <div class="bg-surface-container-high rounded-xl p-4" data-type="auto" data-status="success">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+              <i data-lucide="bot" class="w-4 h-4 text-primary"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-on-surface">陈七</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-primary/20 text-primary">自动回复</span>
+              </div>
+              <span class="text-xs text-on-surface-variant">2024-01-14 12:05:17</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-success/15">
+            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-success"></i>
+            <span class="text-xs font-medium text-success">已送达</span>
+          </div>
+        </div>
+        <div class="pl-10">
+          <div class="mb-2">
+            <span class="text-xs text-on-surface-variant">触发规则：</span>
+            <span class="text-xs text-primary">会议中自动回复</span>
+          </div>
+          <div class="bg-surface-container rounded-lg p-3">
+            <p class="text-sm text-on-surface leading-relaxed">我正在参加重要会议，暂时无法回复您的消息，会议结束后会第一时间与您联系。</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- 底部 TabBar -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-surface
+              flex justify-around items-center h-14 pb-[env(safe-area-inset-bottom)]">
+    <a href="home.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+               hover:text-on-surface transition-colors" id="nav-home">
+      <i data-lucide="home" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">首页</span>
+    </a>
+    <a href="rules.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+               hover:text-on-surface transition-colors" id="nav-rules">
+      <i data-lucide="workflow" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">规则</span>
+    </a>
+    <a href="templates.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+               hover:text-on-surface transition-colors" id="nav-templates">
+      <i data-lucide="file-text" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">模板</span>
+    </a>
+    <a href="statistics.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+               hover:text-on-surface transition-colors" id="nav-statistics">
+      <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">统计</span>
+    </a>
+    <a href="messages.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-primary"
+               aria-current="page" id="nav-messages">
+      <i data-lucide="message-square" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">消息</span>
+    </a>
+  </nav>
+
+  <script>
+    // 导航函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function() {
+      // TabBar 导航
+      $('#nav-home').on('click', function(e) {
+        e.preventDefault();
+        navReset('home.html');
+      });
+      $('#nav-rules').on('click', function(e) {
+        e.preventDefault();
+        navReset('rules.html');
+      });
+      $('#nav-templates').on('click', function(e) {
+        e.preventDefault();
+        navReset('templates.html');
+      });
+      $('#nav-statistics').on('click', function(e) {
+        e.preventDefault();
+        navReset('statistics.html');
+      });
+      $('#nav-messages').on('click', function(e) {
+        e.preventDefault();
+        // 当前页面，不做跳转
+      });
+
+      // 返回按钮
+      $('header button').first().on('click', function() {
+        navBack();
+      });
+
+      // 筛选标签切换
+      $('#filter-tabs').on('click', '.filter-tab', function() {
+        const $this = $(this);
+        const filter = $this.data('filter');
+        
+        // 更新激活状态
+        $('#filter-tabs .filter-tab').removeClass('active');
+        $this.addClass('active');
+        
+        // 筛选消息列表
+        const $items = $('#message-list > div');
+        if (filter === 'all') {
+          $items.show();
+        } else if (filter === 'failed') {
+          $items.hide();
+          $items.filter('[data-status="failed"]').show();
+        } else {
+          $items.hide();
+          $items.filter('[data-type="' + filter + '"]').show();
+        }
+      });
+
+      // 搜索功能
+      $('#search-input').on('input', function() {
+        const keyword = $(this).val().toLowerCase().trim();
+        const $items = $('#message-list > div');
+        
+        if (!keyword) {
+          $items.show();
+          return;
+        }
+        
+        $items.each(function() {
+          const $item = $(this);
+          const text = $item.text().toLowerCase();
+          if (text.includes(keyword)) {
+            $item.show();
+          } else {
+            $item.hide();
+          }
+        });
+      });
+
+      // 点击消息卡片可查看详情（简单交互）
+      $('#message-list > div').on('click', function() {
+        const $item = $(this);
+        const type = $item.data('type');
+        const status = $item.data('status');
+        const contact = $item.find('.text-sm.font-medium.text-on-surface').first().text();
+        const rule = $item.find('.text-xs.text-primary, .text-xs.text-secondary').text();
+        console.log('查看消息详情:', { type, status, contact, rule });
+        // 点击消息卡片 - 应实现详情页：跳转message-detail.html并传递type、status、contact、rule参数
+      });
+    });
+  </script>
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #3D2D80;
+      --color-on-primary:           #ffffff;
+      --color-secondary:            #69E7FF;
+      --color-secondary-container:  #1A4A5C;
+      --color-on-secondary:         #003344;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface:                    rgba(255,255,255,0.03);
+      --color-surface-container-lowest:   #070A14;
+      --color-surface-container:          rgba(255,255,255,0.05);
+      --color-surface-container-low:      rgba(255,255,255,0.03);
+      --color-surface-container-high:     rgba(255,255,255,0.08);
+      --color-surface-container-highest:  rgba(255,255,255,0.12);
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B6B;
+      --color-warning:  #FFB84D;
+      --color-info:     #69E7FF;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.5rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 24px rgba(124,92,255,0.08), 0 1px 2px rgba(0,0,0,0.3);
+      --shadow-float:  0 8px 32px rgba(124,92,255,0.12), 0 2px 8px rgba(0,0,0,0.4);
+      --shadow-dialog: 0 20px 60px rgba(0,0,0,0.5);
+      /* === 字体 === */
+      --font-sans: "Inter", "SF Pro Display", "Manrope", system-ui, -apple-system, "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, -apple-system, "Noto Sans SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-card {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    /* 发光效果 */
+    .glow-primary {
+      box-shadow: 0 0 20px rgba(124,92,255,0.3), 0 0 40px rgba(124,92,255,0.1);
+    }
+    .glow-secondary {
+      box-shadow: 0 0 20px rgba(105,231,255,0.3), 0 0 40px rgba(105,231,255,0.1);
+    }
+    /* 渐变背景 */
+    .gradient-bg {
+      background: linear-gradient(135deg, #070A14 0%, #0D1528 50%, #070A14 100%);
+    }
+    /* 状态标签发光 */
+    .status-glow-success {
+      box-shadow: 0 0 8px rgba(98,250,211,0.4);
+    }
+    .status-glow-warning {
+      box-shadow: 0 0 8px rgba(255,184,77,0.4);
+    }
+    .status-glow-error {
+      box-shadow: 0 0 8px rgba(255,107,107,0.4);
+    }
+    /* 滚动条样式 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+    }
+    /* Switch 开关样式 */
+    .switch {
+      position: relative;
+      width: 52px;
+      height: 32px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: rgba(255,255,255,0.15);
+      border-radius: 9999px;
+      transition: all 0.3s ease;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 24px;
+      width: 24px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #ffffff;
+      border-radius: 50%;
+      transition: all 0.3s ease;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .switch input:checked + .slider {
+      background-color: #7C5CFF;
+    }
+    .switch input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+    /* 展开收起动画 */
+    .section-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease-out;
+    }
+    .section-content.expanded {
+      max-height: 1000px;
+    }
+    /* 分组标签样式 */
+    .tag-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 12px;
+      background: rgba(124,92,255,0.15);
+      border-radius: 9999px;
+      font-size: 13px;
+      color: #F7FAFF;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans gradient-bg">
+
+  <!-- 顶部导航栏 -->
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4">
+    <button id="btn-back" class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="arrow-left" class="w-5 h-5"></i>
+    </button>
+    <h1 class="text-base font-semibold text-on-surface">编辑规则</h1>
+    <button id="btn-delete" class="w-10 h-10 flex items-center justify-center text-error rounded-full hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="trash-2" class="w-5 h-5"></i>
+    </button>
+  </header>
+
+  <!-- 主内容区域 -->
+  <main class="overflow-y-auto pb-[calc(6rem+env(safe-area-inset-bottom))]">
+    <!-- @main-content:start -->
+    
+    <!-- 基本信息 -->
+    <section id="section-basic" class="mt-4">
+      <div class="glass-card rounded-xl mx-4 p-4">
+        <h2 class="text-sm font-medium text-on-surface-variant mb-4 flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          基本信息
+        </h2>
+        
+        <!-- 规则名称 -->
+        <div class="mb-4">
+          <label class="block text-sm text-on-surface-variant mb-2">规则名称</label>
+          <input id="input-rule-name" type="text" value="工作日自动回复" placeholder="请输入规则名称" 
+                 class="w-full bg-surface-container border-none rounded-xl px-4 py-3 text-base text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"/>
+        </div>
+        
+        <!-- 状态开关 -->
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm font-medium text-on-surface">规则状态</p>
+            <p class="text-xs text-on-surface-variant mt-0.5">关闭后该规则将不会触发</p>
+          </div>
+          <label class="switch">
+            <input id="toggle-status" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+    </section>
+    
+    <!-- 触发条件 -->
+    <section id="section-trigger" class="mt-4">
+      <div class="glass-card rounded-xl mx-4 p-4">
+        <h2 class="text-sm font-medium text-on-surface-variant mb-4 flex items-center gap-2">
+          <i data-lucide="zap" class="w-4 h-4"></i>
+          触发条件
+        </h2>
+        
+        <!-- 匹配方式 -->
+        <div class="mb-4">
+          <label class="block text-sm text-on-surface-variant mb-2">匹配方式</label>
+          <div class="flex gap-2">
+            <button id="btn-match-keyword" class="flex-1 py-2.5 px-4 rounded-lg text-sm font-medium bg-primary text-on-primary transition-colors">关键词匹配</button>
+            <button id="btn-match-regex" class="flex-1 py-2.5 px-4 rounded-lg text-sm font-medium bg-surface-container text-on-surface-variant transition-colors">正则表达式</button>
+          </div>
+        </div>
+        
+        <!-- 关键词 -->
+        <div id="keyword-section">
+          <label class="block text-sm text-on-surface-variant mb-2">触发关键词</label>
+          <div class="flex flex-wrap gap-2 mb-3">
+            <!-- 关键词标签-1 -->
+            <span class="tag-item">
+              在吗
+              <button class="remove-tag w-4 h-4 flex items-center justify-center hover:text-error transition-colors">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            </span>
+            <!-- 关键词标签-2 -->
+            <span class="tag-item">
+              你好
+              <button class="remove-tag w-4 h-4 flex items-center justify-center hover:text-error transition-colors">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            </span>
+            <!-- 关键词标签-3 -->
+            <span class="tag-item">
+              咨询
+              <button class="remove-tag w-4 h-4 flex items-center justify-center hover:text-error transition-colors">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            </span>
+            <!-- 关键词标签-4 -->
+            <span class="tag-item">
+              求助
+              <button class="remove-tag w-4 h-4 flex items-center justify-center hover:text-error transition-colors">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            </span>
+          </div>
+          <button id="btn-add-keyword" class="w-full py-3 rounded-xl border border-dashed border-outline-variant text-sm text-on-surface-variant hover:border-primary hover:text-primary transition-colors flex items-center justify-center gap-2">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            添加关键词
+          </button>
+        </div>
+        
+        <!-- 正则表达式（隐藏） -->
+        <div id="regex-section" class="hidden">
+          <label class="block text-sm text-on-surface-variant mb-2">正则表达式</label>
+          <input id="input-regex" type="text" placeholder="例如：^订\d+餐$" 
+                 class="w-full bg-surface-container border-none rounded-xl px-4 py-3 text-base text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"/>
+        </div>
+        
+        <div class="border-t border-outline-variant/20 mt-4 pt-4">
+          <!-- 时间范围 -->
+          <div class="mb-4">
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-sm text-on-surface-variant">生效时间</label>
+              <button id="btn-toggle-time" class="text-sm text-primary hover:underline">设置</button>
+            </div>
+            <div id="time-range-display" class="bg-surface-container rounded-xl px-4 py-3">
+              <p class="text-sm text-on-surface">全天 24 小时</p>
+            </div>
+          </div>
+          
+          <!-- 联系人选择 -->
+          <div>
+            <label class="block text-sm text-on-surface-variant mb-2">适用联系人</label>
+            <button id="btn-select-contacts" class="w-full flex items-center justify-between bg-surface-container rounded-xl px-4 py-3 hover:bg-surface-container-high transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+                  <i data-lucide="users" class="w-4 h-4 text-primary"></i>
+                </div>
+                <div class="text-left">
+                  <p class="text-sm font-medium text-on-surface">所有联系人</p>
+                  <p class="text-xs text-on-surface-variant">规则将应用于所有消息</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant/50"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    
+    <!-- 回复设置 -->
+    <section id="section-reply" class="mt-4">
+      <div class="glass-card rounded-xl mx-4 p-4">
+        <h2 class="text-sm font-medium text-on-surface-variant mb-4 flex items-center gap-2">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          回复设置
+        </h2>
+        
+        <!-- 话术组选择 -->
+        <div class="mb-4">
+          <label class="block text-sm text-on-surface-variant mb-2">选择话术组</label>
+          <button id="btn-select-script-group" class="w-full flex items-center justify-between bg-surface-container rounded-xl px-4 py-3 hover:bg-surface-container-high transition-colors">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-lg bg-secondary/20 flex items-center justify-center">
+                <i data-lucide="layout-list" class="w-4 h-4 text-secondary"></i>
+              </div>
+              <div class="text-left">
+                <p class="text-sm font-medium text-on-surface">客服常用回复</p>
+                <p class="text-xs text-on-surface-variant">包含 12 条话术</p>
+              </div>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant/50"></i>
+          </button>
+        </div>
+        
+        <!-- 模板预览 -->
+        <div class="bg-surface-container rounded-xl p-4">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <span class="text-xs font-bold text-primary">初</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-sm font-medium text-on-surface">小初</span>
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-primary/15 text-primary">AI</span>
+              </div>
+              <p class="text-sm text-on-surface leading-relaxed">您好，感谢您的咨询！我是您的专属客服小初，请问有什么可以帮助您的吗？</p>
+              <p class="text-xs text-on-surface-variant mt-2">从「客服常用回复」中随机选一条发送</p>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 发送方式 -->
+        <div class="mt-4">
+          <label class="block text-sm text-on-surface-variant mb-2">发送方式</label>
+          <div class="flex gap-2">
+            <button id="btn-send-immediate" class="flex-1 py-2.5 px-4 rounded-lg text-sm font-medium bg-primary text-on-primary transition-colors">立即发送</button>
+            <button id="btn-send-delayed" class="flex-1 py-2.5 px-4 rounded-lg text-sm font-medium bg-surface-container text-on-surface-variant transition-colors">延迟发送</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    
+    <!-- 高级设置 -->
+    <section id="section-advanced" class="mt-4 mb-4">
+      <div class="glass-card rounded-xl mx-4 p-4">
+        <h2 class="text-sm font-medium text-on-surface-variant mb-4 flex items-center gap-2">
+          <i data-lucide="sliders" class="w-4 h-4"></i>
+          高级设置
+        </h2>
+        
+        <!-- 优先级 -->
+        <div class="mb-4">
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-sm text-on-surface-variant">规则优先级</label>
+            <span id="priority-value" class="text-sm font-medium text-primary">5</span>
+          </div>
+          <input id="input-priority" type="range" min="1" max="10" value="5" 
+                 class="w-full h-2 bg-surface-container rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:cursor-pointer"/>
+          <div class="flex justify-between text-xs text-on-surface-variant mt-1">
+            <span>低</span>
+            <span>高</span>
+          </div>
+        </div>
+        
+        <!-- 排除词 -->
+        <div class="mb-4">
+          <label class="block text-sm text-on-surface-variant mb-2">排除关键词</label>
+          <div class="flex flex-wrap gap-2 mb-3">
+            <!-- 排除词标签-1 -->
+            <span class="tag-item">
+              退订
+              <button class="remove-exclude-tag w-4 h-4 flex items-center justify-center hover:text-error transition-colors">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            </span>
+            <!-- 排除词标签-2 -->
+            <span class="tag-item">
+              取消
+              <button class="remove-exclude-tag w-4 h-4 flex items-center justify-center hover:text-error transition-colors">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            </span>
+          </div>
+          <button id="btn-add-exclude" class="w-full py-3 rounded-xl border border-dashed border-outline-variant text-sm text-on-surface-variant hover:border-primary hover:text-primary transition-colors flex items-center justify-center gap-2">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            添加排除词
+          </button>
+        </div>
+        
+        <!-- 每日上限 -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-sm text-on-surface-variant">每日回复上限</label>
+            <span id="limit-value" class="text-sm font-medium text-primary">50 条/天</span>
+          </div>
+          <input id="input-limit" type="range" min="10" max="200" step="10" value="50" 
+                 class="w-full h-2 bg-surface-container rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:cursor-pointer"/>
+          <div class="flex justify-between text-xs text-on-surface-variant mt-1">
+            <span>10</span>
+            <span>200</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    
+    <!-- @main-content:end -->
+  </main>
+  
+  <!-- 底部固定按钮 -->
+  <div class="fixed bottom-0 left-0 right-0 z-40 bg-background/90 backdrop-blur-lg border-t border-outline-variant/20 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+    <div class="flex gap-3">
+      <button id="btn-cancel" class="flex-1 bg-surface-container text-on-surface-variant py-3.5 rounded-xl text-base font-semibold hover:bg-surface-container-high active:scale-[0.98] transition-all">
+        取消
+      </button>
+      <button id="btn-save" class="flex-1 bg-primary text-on-primary py-3.5 rounded-xl text-base font-semibold hover:opacity-90 active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2">
+        <i data-lucide="check" class="w-5 h-5"></i>
+        保存规则
+      </button>
+    </div>
+  </div>
+
+  <!-- 模态框：添加关键词 -->
+  <div id="modal-add-keyword" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end">
+    <div class="bg-surface rounded-t-2xl w-full p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-lg font-semibold text-on-surface">添加关键词</h3>
+        <button id="btn-close-modal-keyword" class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <input id="input-new-keyword" type="text" placeholder="输入关键词" 
+             class="w-full bg-surface-container border-none rounded-xl px-4 py-3 text-base text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors mb-4"/>
+      <button id="btn-confirm-add-keyword" class="w-full bg-primary text-on-primary py-3.5 rounded-xl text-base font-semibold hover:opacity-90 transition-all">
+        确认添加
+      </button>
+    </div>
+  </div>
+  
+  <!-- 模态框：添加排除词 -->
+  <div id="modal-add-exclude" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end">
+    <div class="bg-surface rounded-t-2xl w-full p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-lg font-semibold text-on-surface">添加排除词</h3>
+        <button id="btn-close-modal-exclude" class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <input id="input-new-exclude" type="text" placeholder="输入排除词" 
+             class="w-full bg-surface-container border-none rounded-xl px-4 py-3 text-base text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors mb-4"/>
+      <button id="btn-confirm-add-exclude" class="w-full bg-primary text-on-primary py-3.5 rounded-xl text-base font-semibold hover:opacity-90 transition-all">
+        确认添加
+      </button>
+    </div>
+  </div>
+  
+  <!-- 模态框：确认删除 -->
+  <div id="modal-confirm-delete" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-6">
+    <div class="bg-surface rounded-2xl w-full max-w-sm p-6">
+      <div class="w-12 h-12 rounded-full bg-error/10 flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="trash-2" class="w-6 h-6 text-error"></i>
+      </div>
+      <h3 class="text-lg font-semibold text-on-surface text-center mb-2">确认删除规则</h3>
+      <p class="text-sm text-on-surface-variant text-center mb-6">删除后无法恢复，确定要删除「工作日自动回复」吗？</p>
+      <div class="flex gap-3">
+        <button id="btn-cancel-delete" class="flex-1 bg-surface-container text-on-surface-variant py-3 rounded-xl text-sm font-semibold hover:bg-surface-container-high transition-colors">
+          取消
+        </button>
+        <button id="btn-confirm-delete" class="flex-1 bg-error text-white py-3 rounded-xl text-sm font-semibold hover:opacity-90 transition-colors">
+          删除
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 导航辅助函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+      else navPush('rules.html');
+    }
+
+    $(function() {
+      // 页面初始化
+      lucide.createIcons();
+      
+      // 返回按钮
+      $('#btn-back').on('click', function() {
+        navBack();
+      });
+      
+      // 删除按钮 - 显示确认模态框
+      $('#btn-delete').on('click', function() {
+        $('#modal-confirm-delete').removeClass('hidden');
+      });
+      
+      // 确认删除
+      $('#btn-confirm-delete').on('click', function() {
+        console.log('删除规则');
+        $('#modal-confirm-delete').addClass('hidden');
+        navPush('rules.html');
+      });
+      
+      // 取消删除
+      $('#btn-cancel-delete').on('click', function() {
+        $('#modal-confirm-delete').addClass('hidden');
+      });
+      
+      // 匹配方式切换
+      $('#btn-match-keyword').on('click', function() {
+        $(this).removeClass('bg-surface-container text-on-surface-variant').addClass('bg-primary text-on-primary');
+        $('#btn-match-regex').removeClass('bg-primary text-on-primary').addClass('bg-surface-container text-on-surface-variant');
+        $('#keyword-section').removeClass('hidden');
+        $('#regex-section').addClass('hidden');
+      });
+      
+      $('#btn-match-regex').on('click', function() {
+        $(this).removeClass('bg-surface-container text-on-surface-variant').addClass('bg-primary text-on-primary');
+        $('#btn-match-keyword').removeClass('bg-primary text-on-primary').addClass('bg-surface-container text-on-surface-variant');
+        $('#regex-section').removeClass('hidden');
+        $('#keyword-section').addClass('hidden');
+      });
+      
+      // 发送方式切换
+      $('#btn-send-immediate').on('click', function() {
+        $(this).removeClass('bg-surface-container text-on-surface-variant').addClass('bg-primary text-on-primary');
+        $('#btn-send-delayed').removeClass('bg-primary text-on-primary').addClass('bg-surface-container text-on-surface-variant');
+      });
+      
+      $('#btn-send-delayed').on('click', function() {
+        $(this).removeClass('bg-surface-container text-on-surface-variant').addClass('bg-primary text-on-primary');
+        $('#btn-send-immediate').removeClass('bg-primary text-on-primary').addClass('bg-surface-container text-on-surface-variant');
+      });
+      
+      // 优先级滑块
+      $('#input-priority').on('input', function() {
+        $('#priority-value').text($(this).val());
+      });
+      
+      // 每日上限滑块
+      $('#input-limit').on('input', function() {
+        $('#limit-value').text($(this).val() + ' 条/天');
+      });
+      
+      // 添加关键词弹窗
+      $('#btn-add-keyword').on('click', function() {
+        $('#modal-add-keyword').removeClass('hidden');
+        $('#input-new-keyword').val('').focus();
+      });
+      
+      $('#btn-close-modal-keyword').on('click', function() {
+        $('#modal-add-keyword').addClass('hidden');
+      });
+      
+      $('#btn-confirm-add-keyword').on('click', function() {
+        var newKeyword = $('#input-new-keyword').val().trim();
+        if (newKeyword) {
+          console.log('添加关键词:', newKeyword);
+          // 添加新标签逻辑：
+          // 1. 在关键词容器中追加新的 tag-item
+          // 2. 关闭模态框
+          $('#modal-add-keyword').addClass('hidden');
+        }
+      });
+      
+      // 删除关键词标签
+      $('.remove-tag').on('click', function() {
+        console.log('删除关键词标签');
+        $(this).closest('.tag-item').remove();
+      });
+      
+      // 添加排除词弹窗
+      $('#btn-add-exclude').on('click', function() {
+        $('#modal-add-exclude').removeClass('hidden');
+        $('#input-new-exclude').val('').focus();
+      });
+      
+      $('#btn-close-modal-exclude').on('click', function() {
+        $('#modal-add-exclude').addClass('hidden');
+      });
+      
+      $('#btn-confirm-add-exclude').on('click', function() {
+        var newExclude = $('#input-new-exclude').val().trim();
+        if (newExclude) {
+          console.log('添加排除词:', newExclude);
+          // 添加新标签逻辑：
+          // 1. 在排除词容器中追加新的 tag-item
+          // 2. 关闭模态框
+          $('#modal-add-exclude').addClass('hidden');
+        }
+      });
+      
+      // 删除排除词标签
+      $('.remove-exclude-tag').on('click', function() {
+        console.log('删除排除词标签');
+        $(this).closest('.tag-item').remove();
+      });
+      
+      // 联系人选择
+      $('#btn-select-contacts').on('click', function() {
+        console.log('选择联系人');
+        // 应打开联系人选择器页面或底部选择器
+      });
+      
+      // 话术组选择
+      $('#btn-select-script-group').on('click', function() {
+        console.log('选择话术组');
+        navPush('script-groups.html');
+      });
+      
+      // 时间设置
+      $('#btn-toggle-time').on('click', function() {
+        console.log('设置生效时间');
+        // 应打开时间范围选择器
+      });
+      
+      // 取消按钮
+      $('#btn-cancel').on('click', function() {
+        navBack();
+      });
+      
+      // 保存按钮
+      $('#btn-save').on('click', function() {
+        var ruleName = $('#input-rule-name').val().trim();
+        var isEnabled = $('#toggle-status').is(':checked');
+        var priority = $('#input-priority').val();
+        var limit = $('#input-limit').val();
+        
+        console.log('保存规则:', {
+          name: ruleName,
+          enabled: isEnabled,
+          priority: priority,
+          dailyLimit: limit
+        });
+        
+        // 保存成功后返回规则列表
+        navPush('rules.html');
+      });
+      
+      // 点击模态框背景关闭
+      $('#modal-add-keyword, #modal-add-exclude, #modal-confirm-delete').on('click', function(e) {
+        if (e.target === this) {
+          $(this).addClass('hidden');
+        }
+      });
+    });
+  </script>
+</body>
+
+</html>

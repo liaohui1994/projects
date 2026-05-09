@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #3D2D80;
+      --color-on-primary:           #ffffff;
+      --color-secondary:            #69E7FF;
+      --color-secondary-container:  #1A4A5C;
+      --color-on-secondary:         #003344;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface:                    rgba(255,255,255,0.03);
+      --color-surface-container-lowest:   #070A14;
+      --color-surface-container:          rgba(255,255,255,0.05);
+      --color-surface-container-low:      rgba(255,255,255,0.03);
+      --color-surface-container-high:     rgba(255,255,255,0.08);
+      --color-surface-container-highest:  rgba(255,255,255,0.12);
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B6B;
+      --color-warning:  #FFB84D;
+      --color-info:     #69E7FF;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.5rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 24px rgba(124,92,255,0.08), 0 1px 2px rgba(0,0,0,0.3);
+      --shadow-float:  0 8px 32px rgba(124,92,255,0.12), 0 2px 8px rgba(0,0,0,0.4);
+      --shadow-dialog: 0 20px 60px rgba(0,0,0,0.5);
+      /* === 字体 === */
+      --font-sans: "Inter", "SF Pro Display", "Manrope", system-ui, -apple-system, "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, -apple-system, "Noto Sans SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-card {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    /* 发光效果 */
+    .glow-primary {
+      box-shadow: 0 0 20px rgba(124,92,255,0.3), 0 0 40px rgba(124,92,255,0.1);
+    }
+    .glow-secondary {
+      box-shadow: 0 0 20px rgba(105,231,255,0.3), 0 0 40px rgba(105,231,255,0.1);
+    }
+    /* 渐变背景 */
+    .gradient-bg {
+      background: linear-gradient(135deg, #070A14 0%, #0D1528 50%, #070A14 100%);
+    }
+    /* 状态标签发光 */
+    .status-glow-success {
+      box-shadow: 0 0 8px rgba(98,250,211,0.4);
+    }
+    .status-glow-warning {
+      box-shadow: 0 0 8px rgba(255,184,77,0.4);
+    }
+    .status-glow-error {
+      box-shadow: 0 0 8px rgba(255,107,107,0.4);
+    }
+    /* 滚动条样式 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans gradient-bg">
+
+  <!-- 顶部 Header -->
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4">
+    <div class="w-10"></div>
+    <h1 class="text-base font-semibold text-on-surface">自动回复规则</h1>
+    <button class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+    </button>
+  </header>
+
+  <!-- 搜索和筛选区域 -->
+  <div class="px-4 pt-2 pb-3 space-y-3">
+    <!-- 搜索框 -->
+    <div class="relative">
+      <i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant/50"></i>
+      <input type="text" id="search-input" placeholder="搜索规则名称..." class="w-full bg-surface-container border-none rounded-xl pl-10 pr-4 py-3 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"/>
+    </div>
+    <!-- 筛选标签 -->
+    <div class="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+      <button class="filter-tab flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium bg-primary text-on-primary transition-colors" data-filter="all">全部</button>
+      <button class="filter-tab flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" data-filter="enabled">已启用</button>
+      <button class="filter-tab flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors" data-filter="disabled">已禁用</button>
+    </div>
+  </div>
+
+  <main class="overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))]">
+    <!-- @main-content:start -->
+    
+    <!-- 规则列表 -->
+    <div id="rules-list" class="space-y-3 px-4">
+      
+      <!-- 列表-规则1：工作时间自动回复 -->
+      <div class="rule-card glass-card rounded-xl p-4" data-rule-id="rule-1" data-status="enabled">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex-1 min-w-0">
+            <h3 class="text-base font-semibold text-on-surface truncate">工作时间自动回复</h3>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success/15 text-success status-glow-success">已启用</span>
+              <span class="text-xs text-on-surface-variant">今日触发 12 次</span>
+            </div>
+          </div>
+          <button class="toggle-btn w-11 h-6 rounded-full relative transition-colors bg-success" aria-label="切换启用状态">
+            <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform translate-x-5"></span>
+          </button>
+        </div>
+        <!-- 触发条件摘要 -->
+        <div class="bg-surface-container-low rounded-lg p-3 mb-3">
+          <div class="flex items-center gap-1.5 mb-2">
+            <i data-lucide="clock" class="w-3.5 h-3.5 text-info"></i>
+            <span class="text-xs font-medium text-on-surface-variant">触发条件</span>
+          </div>
+          <p class="text-sm text-on-surface">工作日 09:00-18:00</p>
+        </div>
+        <!-- 关联话术组 -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="message-square" class="w-3.5 h-3.5 text-on-surface-variant/50"></i>
+            <span class="text-sm text-on-surface-variant">关联话术组</span>
+          </div>
+          <span class="text-sm text-primary font-medium">上班时间回复</span>
+        </div>
+        <!-- 操作按钮 -->
+        <div class="flex items-center gap-2 mt-3 pt-3 border-t border-outline-variant/20">
+          <button class="rule-edit-btn flex-1 py-2 text-sm font-medium text-on-surface-variant hover:text-primary transition-colors">编辑规则</button>
+          <button class="rule-delete-btn py-2 px-3 text-sm font-medium text-error hover:bg-error/10 rounded-lg transition-colors">删除</button>
+        </div>
+      </div>
+
+      <!-- 列表-规则2：关键词回复 -->
+      <div class="rule-card glass-card rounded-xl p-4" data-rule-id="rule-2" data-status="enabled">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex-1 min-w-0">
+            <h3 class="text-base font-semibold text-on-surface truncate">价格咨询关键词回复</h3>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success/15 text-success status-glow-success">已启用</span>
+              <span class="text-xs text-on-surface-variant">今日触发 38 次</span>
+            </div>
+          </div>
+          <button class="toggle-btn w-11 h-6 rounded-full relative transition-colors bg-success" aria-label="切换启用状态">
+            <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform translate-x-5"></span>
+          </button>
+        </div>
+        <!-- 触发条件摘要 -->
+        <div class="bg-surface-container-low rounded-lg p-3 mb-3">
+          <div class="flex items-center gap-1.5 mb-2">
+            <i data-lucide="tag" class="w-3.5 h-3.5 text-warning"></i>
+            <span class="text-xs font-medium text-on-surface-variant">触发条件</span>
+          </div>
+          <p class="text-sm text-on-surface">关键词：价格、多少钱、报价、费用</p>
+        </div>
+        <!-- 关联话术组 -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="message-square" class="w-3.5 h-3.5 text-on-surface-variant/50"></i>
+            <span class="text-sm text-on-surface-variant">关联话术组</span>
+          </div>
+          <span class="text-sm text-primary font-medium">价格咨询话术</span>
+        </div>
+        <!-- 操作按钮 -->
+        <div class="flex items-center gap-2 mt-3 pt-3 border-t border-outline-variant/20">
+          <button class="rule-edit-btn flex-1 py-2 text-sm font-medium text-on-surface-variant hover:text-primary transition-colors">编辑规则</button>
+          <button class="rule-delete-btn py-2 px-3 text-sm font-medium text-error hover:bg-error/10 rounded-lg transition-colors">删除</button>
+        </div>
+      </div>
+
+      <!-- 列表-规则3：VIP客户优先 -->
+      <div class="rule-card glass-card rounded-xl p-4" data-rule-id="rule-3" data-status="enabled">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex-1 min-w-0">
+            <h3 class="text-base font-semibold text-on-surface truncate">VIP客户优先接待</h3>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success/15 text-success status-glow-success">已启用</span>
+              <span class="text-xs text-on-surface-variant">今日触发 5 次</span>
+            </div>
+          </div>
+          <button class="toggle-btn w-11 h-6 rounded-full relative transition-colors bg-success" aria-label="切换启用状态">
+            <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform translate-x-5"></span>
+          </button>
+        </div>
+        <!-- 触发条件摘要 -->
+        <div class="bg-surface-container-low rounded-lg p-3 mb-3">
+          <div class="flex items-center gap-1.5 mb-2">
+            <i data-lucide="user-check" class="w-3.5 h-3.5 text-secondary"></i>
+            <span class="text-xs font-medium text-on-surface-variant">触发条件</span>
+          </div>
+          <p class="text-sm text-on-surface">联系人标签：VIP客户、白金会员</p>
+        </div>
+        <!-- 关联话术组 -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="message-square" class="w-3.5 h-3.5 text-on-surface-variant/50"></i>
+            <span class="text-sm text-on-surface-variant">关联话术组</span>
+          </div>
+          <span class="text-sm text-primary font-medium">VIP专属回复</span>
+        </div>
+        <!-- 操作按钮 -->
+        <div class="flex items-center gap-2 mt-3 pt-3 border-t border-outline-variant/20">
+          <button class="rule-edit-btn flex-1 py-2 text-sm font-medium text-on-surface-variant hover:text-primary transition-colors">编辑规则</button>
+          <button class="rule-delete-btn py-2 px-3 text-sm font-medium text-error hover:bg-error/10 rounded-lg transition-colors">删除</button>
+        </div>
+      </div>
+
+      <!-- 列表-规则4：夜间勿扰 -->
+      <div class="rule-card glass-card rounded-xl p-4" data-rule-id="rule-4" data-status="disabled">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex-1 min-w-0">
+            <h3 class="text-base font-semibold text-on-surface truncate">夜间勿扰模式</h3>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-on-surface-variant/15 text-on-surface-variant">已禁用</span>
+              <span class="text-xs text-on-surface-variant">今日触发 0 次</span>
+            </div>
+          </div>
+          <button class="toggle-btn w-11 h-6 rounded-full relative transition-colors bg-surface-container-high" aria-label="切换启用状态">
+            <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform"></span>
+          </button>
+        </div>
+        <!-- 触发条件摘要 -->
+        <div class="bg-surface-container-low rounded-lg p-3 mb-3">
+          <div class="flex items-center gap-1.5 mb-2">
+            <i data-lucide="moon" class="w-3.5 h-3.5 text-on-surface-variant"></i>
+            <span class="text-xs font-medium text-on-surface-variant">触发条件</span>
+          </div>
+          <p class="text-sm text-on-surface">每日 22:00-08:00</p>
+        </div>
+        <!-- 关联话术组 -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="message-square" class="w-3.5 h-3.5 text-on-surface-variant/50"></i>
+            <span class="text-sm text-on-surface-variant">关联话术组</span>
+          </div>
+          <span class="text-sm text-primary font-medium">夜间自动回复</span>
+        </div>
+        <!-- 操作按钮 -->
+        <div class="flex items-center gap-2 mt-3 pt-3 border-t border-outline-variant/20">
+          <button class="rule-edit-btn flex-1 py-2 text-sm font-medium text-on-surface-variant hover:text-primary transition-colors">编辑规则</button>
+          <button class="rule-delete-btn py-2 px-3 text-sm font-medium text-error hover:bg-error/10 rounded-lg transition-colors">删除</button>
+        </div>
+      </div>
+
+      <!-- 列表-规则5：节假日问候 -->
+      <div class="rule-card glass-card rounded-xl p-4" data-rule-id="rule-5" data-status="disabled">
+        <div class="flex items-start justify-between mb-3">
+          <div class="flex-1 min-w-0">
+            <h3 class="text-base font-semibold text-on-surface truncate">节假日自动问候</h3>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-on-surface-variant/15 text-on-surface-variant">已禁用</span>
+              <span class="text-xs text-on-surface-variant">今日触发 0 次</span>
+            </div>
+          </div>
+          <button class="toggle-btn w-11 h-6 rounded-full relative transition-colors bg-surface-container-high" aria-label="切换启用状态">
+            <span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform"></span>
+          </button>
+        </div>
+        <!-- 触发条件摘要 -->
+        <div class="bg-surface-container-low rounded-lg p-3 mb-3">
+          <div class="flex items-center gap-1.5 mb-2">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-success"></i>
+            <span class="text-xs font-medium text-on-surface-variant">触发条件</span>
+          </div>
+          <p class="text-sm text-on-surface">法定节假日 00:00-23:59</p>
+        </div>
+        <!-- 关联话术组 -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="message-square" class="w-3.5 h-3.5 text-on-surface-variant/50"></i>
+            <span class="text-sm text-on-surface-variant">关联话术组</span>
+          </div>
+          <span class="text-sm text-primary font-medium">节日问候话术</span>
+        </div>
+        <!-- 操作按钮 -->
+        <div class="flex items-center gap-2 mt-3 pt-3 border-t border-outline-variant/20">
+          <button class="rule-edit-btn flex-1 py-2 text-sm font-medium text-on-surface-variant hover:text-primary transition-colors">编辑规则</button>
+          <button class="rule-delete-btn py-2 px-3 text-sm font-medium text-error hover:bg-error/10 rounded-lg transition-colors">删除</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <!-- 新建规则悬浮按钮 -->
+  <button id="btn-create-rule" class="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] right-4 w-14 h-14 rounded-full bg-primary text-on-primary shadow-float flex items-center justify-center glow-primary hover:scale-105 active:scale-95 transition-all z-30">
+    <i data-lucide="plus" class="w-6 h-6"></i>
+  </button>
+
+  <!-- @nav:start -->
+  <!-- 底部 TabBar 导航 -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-outline-variant/20 flex justify-around items-center h-14 pb-[env(safe-area-inset-bottom)]">
+    <a href="home.html" class="nav-tab flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" data-page="home">
+      <i data-lucide="home" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">首页</span>
+    </a>
+    <a href="statistics.html" class="nav-tab flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" data-page="statistics">
+      <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">统计</span>
+    </a>
+    <a href="rules.html" class="nav-tab flex flex-col items-center gap-0.5 px-5 py-1.5 text-primary" aria-current="page" data-page="rules">
+      <i data-lucide="workflow" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">规则</span>
+    </a>
+    <a href="messages.html" class="nav-tab flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" data-page="messages">
+      <i data-lucide="message-circle" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">消息</span>
+    </a>
+    <a href="settings.html" class="nav-tab flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant hover:text-on-surface transition-colors" data-page="settings">
+      <i data-lucide="settings" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold tracking-wide">设置</span>
+    </a>
+  </nav>
+  <!-- @nav:end -->
+
+  <script>
+    // 导航辅助函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function() {
+      // TabBar 切换导航
+      $('.nav-tab').on('click', function(e) {
+        e.preventDefault();
+        const page = $(this).data('page');
+        navReset(page + '.html');
+      });
+
+      // 新建规则按钮 - 跳转到规则编辑页
+      $('#btn-create-rule').on('click', function() {
+        navPush('rule-edit.html');
+      });
+
+      // 筛选标签点击
+      $('.filter-tab').on('click', function() {
+        const filter = $(this).data('filter');
+        
+        // 更新标签样式
+        $('.filter-tab').each(function() {
+          if ($(this).data('filter') === filter) {
+            $(this).removeClass('bg-surface-container text-on-surface-variant hover:bg-surface-container-high');
+            $(this).addClass('bg-primary text-on-primary');
+          } else {
+            $(this).removeClass('bg-primary text-on-primary');
+            $(this).addClass('bg-surface-container text-on-surface-variant hover:bg-surface-container-high');
+          }
+        });
+
+        // 筛选规则卡片
+        $('.rule-card').each(function() {
+          const status = $(this).data('status');
+          if (filter === 'all') {
+            $(this).show();
+          } else if (filter === status) {
+            $(this).show();
+          } else {
+            $(this).hide();
+          }
+        });
+      });
+
+      // 搜索框输入过滤
+      $('#search-input').on('input', function() {
+        const keyword = $(this).val().toLowerCase().trim();
+        
+        $('.rule-card').each(function() {
+          const title = $(this).find('h3').text().toLowerCase();
+          if (keyword === '' || title.includes(keyword)) {
+            $(this).show();
+          } else {
+            $(this).hide();
+          }
+        });
+      });
+
+      // 编辑规则按钮
+      $('.rule-edit-btn').on('click', function() {
+        const ruleId = $(this).closest('.rule-card').data('rule-id');
+        console.log('编辑规则:', ruleId);
+        navPush('rule-edit.html?id=' + ruleId);
+      });
+
+      // 删除规则按钮 - 显示确认提示
+      $('.rule-delete-btn').on('click', function() {
+        const ruleId = $(this).closest('.rule-card').data('rule-id');
+        console.log('删除规则:', ruleId);
+        // 删除确认提示，后续应实现：
+        // 1. 显示确认弹窗
+        // 2. 确认后调用API删除规则
+        // 3. 删除成功后移除卡片DOM节点
+        // 4. 更新规则总数显示
+        if (confirm('确定要删除这条规则吗？')) {
+          $(this).closest('.rule-card').fadeOut(300, function() {
+            $(this).remove();
+          });
+        }
+      });
+
+      // 启用/禁用切换按钮
+      $('.toggle-btn').on('click', function() {
+        const card = $(this).closest('.rule-card');
+        const statusBadge = card.find('.status-glow-success, .status-glow-warning, .status-glow-error').first();
+        const triggerCount = card.find('.text-xs.text-on-surface-variant');
+        const ruleId = card.data('rule-id');
+        
+        // 切换状态
+        const isEnabled = card.data('status') === 'enabled';
+        
+        if (isEnabled) {
+          // 禁用规则
+          card.data('status', 'disabled');
+          $(this).removeClass('bg-success');
+          $(this).addClass('bg-surface-container-high');
+          $(this).find('span').removeClass('translate-x-5');
+          statusBadge.removeClass('bg-success/15 text-success status-glow-success');
+          statusBadge.addClass('bg-on-surface-variant/15 text-on-surface-variant');
+          statusBadge.text('已禁用');
+          triggerCount.text('今日触发 0 次');
+        } else {
+          // 启用规则
+          card.data('status', 'enabled');
+          $(this).removeClass('bg-surface-container-high');
+          $(this).addClass('bg-success');
+          $(this).find('span').addClass('translate-x-5');
+          statusBadge.removeClass('bg-on-surface-variant/15 text-on-surface-variant');
+          statusBadge.addClass('bg-success/15 text-success status-glow-success');
+          statusBadge.text('已启用');
+        }
+        
+        console.log('切换规则状态:', ruleId, '当前状态:', card.data('status'));
+      });
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>
