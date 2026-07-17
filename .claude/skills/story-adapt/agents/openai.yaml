@@ -1,0 +1,4 @@
+interface:
+  display_name: "漫剧改编"
+  short_description: "用分阶段忠实度与质量门稳定改编、仿写或迁移漫剧正文"
+  default_prompt: "使用 $story-adapt 先锁定来源和映射，再通过细纲、忠实度、内容质量与确定性门禁生成集级正文。"
