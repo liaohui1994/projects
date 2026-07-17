@@ -10,8 +10,10 @@ const targets = [];
 for (let i = 0; i < rawArgs.length; i += 1) {
   const arg = rawArgs[i];
   if (arg === "--content-only") options.mode = "content";
+  else if (arg === "--content-batch") options.mode = "content-batch";
   else if (arg === "--state-only") options.mode = "state";
   else if (arg === "--lock-only") options.mode = "lock";
+  else if (arg === "--lock-all") options.mode = "lock-all";
   else if (arg === "--all") options.mode = "all";
   else if (arg === "--episode") options.episode = Number(rawArgs[++i]);
   else if (arg === "--json") options.json = true;
@@ -29,6 +31,10 @@ if (targets.length === 0) {
 }
 if (["state", "lock"].includes(options.mode) && (!Number.isInteger(options.episode) || options.episode < 1)) {
   console.error("--state-only/--lock-only 必须同时提供 --episode N");
+  process.exit(2);
+}
+if (options.mode === "lock-all" && options.episode !== null) {
+  console.error("--lock-all does not accept --episode");
   process.exit(2);
 }
 const reports = [];
@@ -391,13 +397,13 @@ const targetStats = targets.map((target) => {
 });
 if (!options.mode) options.mode = targetStats.some((item) => item.isDirectory) ? "all" : "content";
 
-const files = ["state", "lock"].includes(options.mode) ? [] : [...new Set(targets.flatMap(collectFiles))];
+const files = ["state", "lock", "lock-all"].includes(options.mode) ? [] : [...new Set(targets.flatMap(collectFiles))];
 files.forEach(validateScript);
-validateNoDuplicateBodies(files);
+if (options.mode !== "content-batch") validateNoDuplicateBodies(files);
 
 const directories = new Set();
 targetStats.forEach((item) => directories.add(item.isDirectory ? item.full : path.dirname(item.full)));
-if (options.mode === "all") directories.forEach((directory) => validateRuntimeState(directory, null, true));
+if (options.mode === "all" || options.mode === "lock-all") directories.forEach((directory) => validateRuntimeState(directory, null, true));
 else if (options.mode === "state") directories.forEach((directory) => validateRuntimeState(directory, options.episode, false));
 else if (options.mode === "lock") directories.forEach((directory) => validateRuntimeState(directory, options.episode, true));
 else if (options.mode === "content" && Number.isInteger(options.episode)) directories.forEach((directory) => validateRuntimeState(directory, options.episode, false));

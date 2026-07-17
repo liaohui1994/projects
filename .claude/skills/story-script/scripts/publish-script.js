@@ -147,7 +147,7 @@ function assertHash(value, expected, label) {
     throw new Error(`CHECKER_REVIEW_INVALID：审查凭证缺少合法${label}；SHA只能由Checker根据本轮实际输入生成，不得手动补写或修改`);
   }
   if (value.toLowerCase() !== expected) {
-    throw new Error(`CHECKER_REVIEW_STALE：${label}与当前文件不一致，旧review已作废；当前文件必须重新提交Checker生成新的 REVIEW_ATTESTATION_JSON，不得手动修改SHA`);
+    throw new Error(`CHECKER_REVIEW_STALE：${label}与当前文件不一致，旧review已作废；当前文件必须重新提交Checker生成新的 REVIEW_DECISION_JSON，不得手动修改SHA`);
   }
 }
 

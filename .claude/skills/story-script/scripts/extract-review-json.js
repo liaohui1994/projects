@@ -3,15 +3,17 @@
 
 const fs = require('fs');
 const path = require('path');
+const { assembleScriptReview, extractJson } = require('./review-contract');
 
 function parseArgs(argv) {
-  const args = { input: '', output: '', episode: null, type: 'script' };
+  const args = { input: '', output: '', episode: null, type: 'script', request: '' };
   for (let i = 0; i < argv.length; i += 1) {
     const value = argv[i];
     if (value === '--input') args.input = argv[++i] || '';
     else if (value === '--output') args.output = argv[++i] || '';
     else if (value === '--episode') args.episode = Number(argv[++i]);
     else if (value === '--type') args.type = argv[++i] || '';
+    else if (value === '--request') args.request = argv[++i] || '';
     else if (value === '--help' || value === '-h') args.help = true;
     else throw new Error(`未知参数：${value}`);
   }
@@ -25,47 +27,20 @@ function readInput(input) {
   return fs.readFileSync(file, 'utf8');
 }
 
-function findJsonEnd(text, start) {
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let i = start; i < text.length; i += 1) {
-    const char = text[i];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (char === '\\') escaped = true;
-      else if (char === '"') inString = false;
-      continue;
-    }
-    if (char === '"') inString = true;
-    else if (char === '{') depth += 1;
-    else if (char === '}') {
-      depth -= 1;
-      if (depth === 0) return i + 1;
-    }
-  }
-  return -1;
-}
-
-function extractReview(text) {
-  const marker = 'REVIEW_ATTESTATION_JSON';
-  const markerIndex = text.lastIndexOf(marker);
-  if (markerIndex < 0) throw new Error('Checker输出缺少 REVIEW_ATTESTATION_JSON');
-  const start = text.indexOf('{', markerIndex);
-  if (start < 0) throw new Error('REVIEW_ATTESTATION_JSON 后缺少JSON对象');
-  const end = findJsonEnd(text, start);
-  if (end < 0) throw new Error('REVIEW_ATTESTATION_JSON JSON对象不完整');
-  let review;
-  try {
-    review = JSON.parse(text.slice(start, end));
-  } catch (error) {
-    throw new Error(`REVIEW_ATTESTATION_JSON 不是合法JSON：${error.message}`);
-  }
-  return review;
+function extractReview(text, type, requestFile) {
+  const parsed = extractJson(text, type === 'script'
+    ? ['REVIEW_DECISION_JSON', 'REVIEW_ATTESTATION_JSON']
+    : ['REVIEW_ATTESTATION_JSON']);
+  if (type !== 'script' || parsed.value?.type !== 'script-review-decision') return parsed.value;
+  if (!requestFile) throw new Error('REVIEW_DECISION_JSON需要 --request 指向当前packet.json');
+  const packet = JSON.parse(fs.readFileSync(path.resolve(requestFile), 'utf8').replace(/^\uFEFF/u, ''));
+  if (!packet.review_request) throw new Error('packet缺少review_request；请重新执行write或resume-check');
+  return assembleScriptReview(packet.review_request, parsed.value);
 }
 
 function requireHash(review, field) {
-  if (typeof review[field] !== 'string' || !/^[a-f0-9]{64}$/u.test(review[field])) throw new Error(`${field} 必须是64位小写SHA256`);
+  if (typeof review[field] !== 'string' || !/^[a-f0-9]{64}$/iu.test(review[field])) throw new Error(`${field} 必须是64位SHA256十六进制值`);
+  review[field] = review[field].toLowerCase();
 }
 
 function requireSingleLine(value, label) {
@@ -187,13 +162,13 @@ function main() {
   try {
     const args = parseArgs(process.argv.slice(2));
     if (args.help) {
-      console.log('用法：node extract-review-json.js --input <checker输出.txt|-> --output <.第XX集.review.json> --episode N [--type script|storyboard]');
+      console.log('用法：node extract-review-json.js --input <checker输出.txt|-> --output <.第XX集.review.json> --episode N [--type script|storyboard] [--request <packet.json>]');
       return;
     }
     if (!args.output) throw new Error('缺少 --output');
     if (args.episode !== null && (!Number.isInteger(args.episode) || args.episode < 1)) throw new Error('--episode 必须是正整数');
     if (!['script', 'storyboard'].includes(args.type)) throw new Error('--type 必须是 script 或 storyboard');
-    const review = extractReview(readInput(args.input));
+    const review = extractReview(readInput(args.input), args.type, args.request);
     verifyReviewShape(review, args.episode, args.type);
     atomicWrite(path.resolve(args.output), `${JSON.stringify(review, null, 2)}\n`);
     console.log(`PASS 已提取审查凭证：${path.resolve(args.output)}`);

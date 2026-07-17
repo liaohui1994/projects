@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
+const { assembleStoryboardStage, buildStoryboardRequest, extractJson } = require('../../story-script/scripts/review-contract');
 
 const SCRIPT_DIR = __dirname;
 const INIT = path.join(SCRIPT_DIR, 'init-storyboard-project.js');
@@ -285,6 +286,11 @@ function storyboardReviewBlocker(bookPaths, episode, reviewFile, draftFile, expe
   }
   if (!review || review.schema_version !== 1 || review.episode !== episode || review.verdict !== 'PASS') return `第${label}集review.json不是当前集正式PASS凭证`;
   if (!Array.isArray(review.issues) || review.issues.length !== 0) return `第${label}集review.json仍包含未解决issues`;
+  const packetFile = path.join(bookPaths.storyboardDir, `.第${label}集.packet.json`);
+  const packet = readJsonIfExists(packetFile);
+  if (packet?.review_request && review.review_request_sha256 !== packet.review_request.request_sha256) {
+    return `第${label}集review.json未绑定当前review_request；必须重新执行MAPPING/VISUAL并由合并器生成正式凭证`;
+  }
   const mode = review.mode;
   if (!['SCRIPT_MODE', 'PROSE_FALLBACK'].includes(mode) || (expectedMode && mode !== expectedMode)) return `第${label}集review.json模式与当前流程不一致`;
   const spec = findUp(bookPaths.book, '分镜规范.md');
@@ -578,11 +584,19 @@ function upstreamScriptSnapshot(bookPaths, episode) {
   if (!manifest || manifest.status !== 'locked' || manifest.episode !== episode) return null;
   const stateEvidence = upstreamScriptStateEvidence(files, episode);
   if (!stateEvidence) return null;
+  const sceneCountDecision = manifest.scene_count_decision && typeof manifest.scene_count_decision === 'object'
+    && !Array.isArray(manifest.scene_count_decision) ? manifest.scene_count_decision : null;
   return {
     episode,
     script_sha256: sha256File(files.script),
     source_sha256: sha256File(files.source),
     manifest_sha256: sha256File(files.manifest),
+    scene_count_decision_sha256: sceneCountDecision ? sha256Text(JSON.stringify(sceneCountDecision)) : '',
+    accepted_scene_split: sceneCountDecision ? {
+      status: 'CHECKER_ACCEPTED',
+      candidate_sha256: manifest.candidate_sha256 || '',
+      decision: sceneCountDecision,
+    } : null,
     ...stateEvidence,
   };
 }
@@ -595,35 +609,10 @@ function upstreamScriptSnapshotMatches(bookPaths, episode, snapshot) {
     'script_sha256',
     'source_sha256',
     'manifest_sha256',
+    'scene_count_decision_sha256',
     'progress_entry_sha256',
     'state_entry_sha256',
   ].every((field) => current[field] === snapshot[field]);
-}
-
-function extractMarkedJson(text, marker) {
-  const markerIndex = text.lastIndexOf(marker);
-  if (markerIndex < 0) throw new Error(`缺少${marker}`);
-  const start = text.indexOf('{', markerIndex);
-  if (start < 0) throw new Error(`${marker}后缺少JSON对象`);
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let index = start; index < text.length; index += 1) {
-    const char = text[index];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (char === '\\') escaped = true;
-      else if (char === '"') inString = false;
-      continue;
-    }
-    if (char === '"') inString = true;
-    else if (char === '{') depth += 1;
-    else if (char === '}') {
-      depth -= 1;
-      if (depth === 0) return JSON.parse(text.slice(start, index + 1));
-    }
-  }
-  throw new Error(`${marker} JSON对象不完整`);
 }
 
 function readTextIfExists(file) {
@@ -651,7 +640,14 @@ function inspectStageOutput(bookPaths, args, file, stage, expectedWarningIds = n
     const checker = spec ? path.join(path.dirname(spec), '.claude', 'agents', 'storyboard-checker.md') : '';
     const source = episodeSourcePath(bookPaths, args.episode);
     const script = episodeScriptPath(bookPaths, args.episode);
-    const review = extractMarkedJson(readTextIfExists(file), 'STAGE_ATTESTATION_JSON');
+    const parsedStage = extractJson(readTextIfExists(file), ['STAGE_DECISION_JSON', 'STAGE_ATTESTATION_JSON']);
+    let review = parsedStage.value;
+    if (review?.type === 'storyboard-stage-decision') {
+      const packetFile = path.join(bookPaths.storyboardDir, `.第${label}集.packet.json`);
+      const packet = readJsonIfExists(packetFile);
+      if (!packet?.review_request) throw new Error('packet缺少review_request');
+      review = assembleStoryboardStage(packet.review_request, review, stage);
+    }
     if (review.schema_version !== 1 || review.type !== 'storyboard-stage') throw new Error('基础字段无效');
     if (review.stage !== stage || review.episode !== args.episode || review.mode !== mode) throw new Error('阶段、集号或模式不一致');
     if (review.verdict !== 'PASS' || !Array.isArray(review.issues) || review.issues.length !== 0) throw new Error('阶段未PASS');
@@ -889,6 +885,46 @@ function lockOk(bookPaths, episode) {
   return proseMode.status === 0;
 }
 
+function storyboardReportEpisode(report) {
+  const text = [path.basename(report.file || ''), report.location || '', report.message || ''].join(' ');
+  const match = text.match(/\u7b2c(\d{1,3})\u96c6/u);
+  return match ? Number(match[1]) : null;
+}
+
+function storyboardValidationMode(bookPaths, args) {
+  const result = runNode([VALIDATOR, bookPaths.storyboardDir, ...args, '--json']);
+  let payload;
+  try {
+    payload = JSON.parse(result.stdout);
+  } catch (_) {
+    return { globalError: true, errorEpisodes: new Set() };
+  }
+  const errorEpisodes = new Set();
+  let globalError = false;
+  (payload.reports || []).filter((item) => item.level === 'ERROR').forEach((item) => {
+    const episode = storyboardReportEpisode(item);
+    if (episode === null) globalError = true;
+    else errorEpisodes.add(episode);
+  });
+  return { globalError, errorEpisodes };
+}
+
+function batchStoryboardLockStatus(bookPaths) {
+  const formalPattern = /^\u7b2c\d{2}\u96c6\.txt$/u;
+  if (!fs.readdirSync(bookPaths.storyboardDir).some((name) => formalPattern.test(name))) {
+    return { isValid: () => false };
+  }
+  const scriptMode = storyboardValidationMode(bookPaths, ['--script', bookPaths.scriptDir]);
+  const proseMode = storyboardValidationMode(bookPaths, ['--from-prose']);
+  return {
+    isValid(episode) {
+      const scriptValid = !scriptMode.globalError && !scriptMode.errorEpisodes.has(episode);
+      const proseValid = !proseMode.globalError && !proseMode.errorEpisodes.has(episode);
+      return scriptValid || proseValid;
+    },
+  };
+}
+
 function claudeGuardStatus(bookPaths) {
   const guardFile = findUp(bookPaths.book, path.join('.claude', 'hooks', 'guard-formal-artifacts.js'))
     || findUp(bookPaths.book, path.join('.claude', 'skills', 'story-board', 'scripts', 'guard-formal-artifacts.js'));
@@ -947,6 +983,7 @@ function diagnose(bookPaths) {
     issues.push({ level: 'WARNING', code: 'SUMMARY_MISSING', episode: null, message: '存在已完成分镜但缺少00_分镜完成总结.md' });
   }
   if (!fs.existsSync(bookPaths.storyboardDir)) return issues;
+  const batchLock = batchStoryboardLockStatus(bookPaths);
 
   listEpisodes(bookPaths).forEach((episode) => {
     const label = pad(episode);
@@ -957,7 +994,7 @@ function diagnose(bookPaths) {
     const manifest = path.join(bookPaths.storyboardDir, `.第${label}集.manifest.json`);
     if (status === '已完成') {
       if (!fs.existsSync(formal)) issues.push({ level: 'ERROR', code: 'COMPLETED_WITHOUT_FORMAL', episode, message: `第${label}集标记已完成但正式分镜不存在` });
-      else if (!lockOk(bookPaths, episode)) issues.push({ level: 'ERROR', code: 'COMPLETED_WITHOUT_LOCK', episode, message: `第${label}集已完成但锁定校验失败` });
+      else if (!batchLock.isValid(episode)) issues.push({ level: 'ERROR', code: 'COMPLETED_WITHOUT_LOCK', episode, message: `第${label}集已完成但锁定校验失败` });
     }
     if (fs.existsSync(formal) && !fs.existsSync(manifest)) {
       issues.push({ level: 'ERROR', code: status === '已完成' ? 'MANIFEST_MISSING' : 'UNPUBLISHED_FORMAL_FILE', episode, message: `第${label}集正式分镜缺少发布manifest，疑似未通过发布器落盘` });
@@ -1366,11 +1403,12 @@ function buildPacket(bookPaths, args, options = {}) {
   const draftText = item.draft_exists ? readTextIfExists(item.draft) : '';
   const spec = findUp(bookPaths.book, '分镜规范.md');
   const checker = findUp(bookPaths.book, path.join('.claude', 'agents', 'storyboard-checker.md'));
-  return {
+  const mode = args.fromProse ? 'PROSE_FALLBACK' : 'SCRIPT_MODE';
+  const packet = {
     schema_version: 1,
     book: path.basename(bookPaths.book),
     episode,
-    mode: args.fromProse ? 'PROSE_FALLBACK' : 'SCRIPT_MODE',
+    mode,
     created_at: new Date().toISOString(),
     status: item.status,
     paths: {
@@ -1429,9 +1467,23 @@ function buildPacket(bookPaths, args, options = {}) {
       '只写packet.output_contract.write_target；禁止使用Write/Edit/Bash直接创建第XX集.txt正式文件。',
       '逐场遵守output_contract；不得从旧分镜复制已禁用字段或旧台词标签顺序。',
       '把剧本情绪依据转化为当前景别可见的视线、停顿、呼吸、手部、姿态或必要面部变化；不得新增人物态度，不在远景或背影中堆砌不可见的面部细节。',
+      '草稿校验通过后，packet.review_request由程序绑定模式、上游、分镜、规范、Checker规则和warning索引；MAPPING/VISUAL只输出绑定request_sha256的STAGE_DECISION_JSON。',
       '每集仍必须执行Writer→storyboard-checker→修复→复检→publish，packet不能替代Checker。',
     ],
   };
+  if (item.draft_exists && options.validation) {
+    packet.review_request = buildStoryboardRequest({
+      episode,
+      mode,
+      source_sha256: mode === 'PROSE_FALLBACK' ? sha256Text(sourceText) : '',
+      script_sha256: mode === 'SCRIPT_MODE' ? sha256Text(scriptText) : '',
+      storyboard_sha256: sha256Text(draftText),
+      spec_sha256: spec ? sha256Text(readTextIfExists(spec)) : '',
+      checker_rules_sha256: checker ? sha256Text(readTextIfExists(checker)) : '',
+      warning_ids: (options.validation.warnings || []).map((item) => item.id),
+    });
+  }
+  return packet;
 }
 
 function refreshPacket(bookPaths, args, options = {}) {
@@ -1825,6 +1877,21 @@ function commandPublishUnlocked(bookPaths, args) {
       hasStages ? '已优先合并最新MAPPING与VISUAL阶段凭证' : `已优先从最新Checker输出提取 ${path.basename(review)}`);
   } else if (normalizeWrappedReview(review)) {
     appendRunLog(bookPaths.runLog, args.episode, 'REVIEW_NORMALIZED', `已将外层REVIEW_ATTESTATION_JSON规范化为 ${path.basename(review)}`);
+  }
+  if (!hasStages && !args.checkerOutput && fs.existsSync(review)) {
+    const draft = path.join(bookPaths.storyboardDir, `.第${label}集.draft.txt`);
+    const expectedMode = args.fromProse ? 'PROSE_FALLBACK' : 'SCRIPT_MODE';
+    const blocker = fs.existsSync(draft) ? storyboardReviewBlocker(bookPaths, args.episode, review, draft, expectedMode) : '';
+    const staleReview = blocker && /SHA|模式|上游|request|不匹配|已作废|已变化/u.test(blocker);
+    if (staleReview) {
+      expireStaleReview(bookPaths, args.episode, draft, expectedMode);
+      const message = `STORYBOARD_REVIEW_STALE：${blocker}；旧review已归档，请执行 resume-check 刷新packet（活动修复会自动使用 write --repair），再重跑受影响的 MAPPING/VISUAL Checker 阶段并重新合并`;
+      setProgress(bookPaths.progress, args.episode, '阻塞');
+      appendRunLog(bookPaths.runLog, args.episode, 'PUBLISH_BLOCKED', message);
+      console.error(`ERROR ${message}`);
+      process.exitCode = 1;
+      return;
+    }
   }
   if (!fs.existsSync(review)) {
     const message = `STORYBOARD_REVIEW_JSON_MISSING：缺少 ${path.basename(review)}；必须提供双阶段输出 --mapping-output 与 --visual-output，或使用旧版 --checker-output`;

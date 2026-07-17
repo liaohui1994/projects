@@ -384,6 +384,38 @@ function main() {
     const storyboardSummary = fs.readFileSync(path.join(publishStoryboardDir, '00_分镜完成总结.md'), 'utf8');
     if (!storyboardSummary.includes('- 已完成集数：2') || (storyboardSummary.match(/### 第01集/gu) || []).length !== 1) throw new Error('分镜累计完成总结未生成或重写重复');
     if (fs.readFileSync(path.join(publishStoryboardDir, '00_分镜状态.md'), 'utf8').includes('源剧本SHA256')) throw new Error('分镜状态仍重复保存机器SHA字段');
+    const decisionBook = path.join(root, 'storyboard-decision凭证测试书');
+    const decisionDir = path.join(decisionBook, '分镜稿');
+    write(path.join(decisionBook, '正文', '第01集.md'), '分镜decision正文。\n');
+    run([initializer, '--book', decisionBook]);
+    const decisionDraft = path.join(decisionDir, '.第01集.draft.txt');
+    write(decisionDraft, storyboardText('decision凭证'));
+    run([cli, 'write', '--book', decisionBook, '--episode', '1', '--from-prose']);
+    const decisionPacket = JSON.parse(fs.readFileSync(path.join(decisionDir, '.第01集.packet.json'), 'utf8'));
+    const storyboardRequest = decisionPacket.review_request;
+    const stageDecision = (stage) => ({
+      schema_version: 2,
+      type: 'storyboard-stage-decision',
+      stage,
+      episode: 1,
+      mode: 'PROSE_FALLBACK',
+      request_sha256: storyboardRequest.request_sha256,
+      verdict: 'PASS',
+      issues: [],
+      warning_decisions: stage === 'VISUAL'
+        ? storyboardRequest.warning_ids.map((_, index) => ({ index, decision: 'ACCEPT', reason: '测试warning已结合镜头容量和可执行性判断' }))
+        : [],
+      semantic_state: { 视觉锚点: '室内桌前', '人物/道具变化': '无', 结尾镜头状态: '人物停稳', 下一集约束: '承接当前位置' },
+    });
+    const decisionMapping = path.join(decisionDir, '.第01集.mapping-checker.txt');
+    const decisionVisual = path.join(decisionDir, '.第01集.visual-checker.txt');
+    write(decisionMapping, `STAGE_DECISION_JSON:\n${JSON.stringify(stageDecision('MAPPING'), null, 2)}\n`);
+    write(decisionVisual, `STAGE_DECISION_JSON:\n${JSON.stringify(stageDecision('VISUAL'), null, 2)}\n`);
+    run([cli, 'publish', '--book', decisionBook, '--episode', '1', '--from-prose', '--mapping-output', decisionMapping, '--visual-output', decisionVisual]);
+    if (!fs.existsSync(path.join(decisionDir, '第01集.txt')) || fs.existsSync(path.join(decisionDir, '.第01集.review.json'))) {
+      throw new Error('storyboard review_request stage decision未能合并并发布正式分镜');
+    }
+
     write(stageDraft, storyboardText('再次重写'));
     write(mappingOutput, `VERDICT: PASS\nSTAGE_ATTESTATION_JSON:\n${stageReviewJson(stageDraft, 1, 'MAPPING')}`);
     write(visualOutput, `VERDICT: PASS\nSTAGE_ATTESTATION_JSON:\n${stageReviewJson(stageDraft, 1, 'VISUAL')}`);
@@ -429,6 +461,17 @@ function main() {
     const staleWriteResult = run([cli, 'write', '--book', writeBook, '--episode', '1', '--from-prose']);
     if (!staleWriteResult.stdout.includes('STORYBOARD_REVIEW_EXPIRED') || fs.existsSync(staleWriteReview)) {
       throw new Error('分镜write未自动归档与当前草稿不匹配的旧review');
+    }
+    write(staleWriteReview, reviewJson(path.join(writeDir, '.第01集.draft.txt')));
+    write(path.join(writeDir, '.第01集.draft.txt'), storyboardText('publish直接发现旧review'));
+    const stalePublishResult = run([cli, 'publish', '--book', writeBook, '--episode', '1', '--from-prose'], 1);
+    if (!stalePublishResult.stderr.includes('STORYBOARD_REVIEW_STALE') || !stalePublishResult.stderr.includes('resume-check') || !stalePublishResult.stderr.includes('MAPPING/VISUAL')) {
+      throw new Error('分镜publish未明确归档过期review并提示重跑双阶段Checker');
+    }
+    if (fs.existsSync(staleWriteReview)) throw new Error('分镜publish未归档过期review');
+    const stalePublishResume = run([cli, 'resume-check', '--book', writeBook, '--episode', '1', '--from-prose']);
+    if (!stalePublishResume.stdout.includes('MAPPING') || !stalePublishResume.stdout.includes('VISUAL')) {
+      throw new Error('分镜resume-check未从publish产生的过期review阻塞恢复双阶段流程');
     }
     write(staleWriteReview, reviewJson(path.join(writeDir, '.第01集.draft.txt')));
     write(path.join(writeDir, '.第01集.draft.txt'), storyboardText('恢复审核前再次修改'));
@@ -484,12 +527,32 @@ function main() {
       spec_sha256: hash(path.join(root, '剧本规范.md')),
       checker_rules_sha256: hash(path.join(root, '.claude', 'agents', 'script-checker.md')),
       review_sha256: 'a'.repeat(64),
+      candidate_sha256: 'b'.repeat(64),
+      scene_count_decision: {
+        selected: 4,
+        minimum_executable: true,
+        options: [4, 5, 6].map((sceneCount) => ({
+          scene_count: sceneCount,
+          decision: sceneCount === 4 ? 'ACCEPT' : 'REJECT',
+          reason: sceneCount === 4 ? '四场完整覆盖测试事件链' : `${sceneCount}场会制造无新增信息场景`,
+        })),
+        boundary_audit: [1, 2, 3].map((afterScene) => ({
+          after_scene: afterScene,
+          decision: 'PASS',
+          reason: `场景${afterScene}事件已落地`,
+        })),
+      },
       published_at: new Date().toISOString(),
       status: 'locked',
     }, null, 2)}\n`);
     const scriptPrepare = run([cli, 'prepare', '--book', batchBook, '--episode', '1']);
     const scriptPacket = JSON.parse(fs.readFileSync(path.join(batchBook, '分镜稿', '.第01集.packet.json'), 'utf8'));
     if (scriptPacket.mode !== 'SCRIPT_MODE' || scriptPacket.source !== null) throw new Error('SCRIPT_MODE任务包未明确关闭正文输入');
+    if (scriptPacket.upstream_lock?.accepted_scene_split?.status !== 'CHECKER_ACCEPTED'
+      || scriptPacket.upstream_lock?.accepted_scene_split?.decision?.selected !== 4
+      || !scriptPacket.upstream_lock?.scene_count_decision_sha256) {
+      throw new Error('SCRIPT_MODE任务包未携带上游Checker已采纳的切分锁');
+    }
     write(path.join(batchBook, '分镜稿', '.第01集.draft.txt'), storyboardText('SCRIPT_MODE准备测试'));
     run([cli, 'block', '--book', batchBook, '--episode', '1', '--reason', '测试Checker中断']);
     const resumedScriptPrepare = run([cli, 'resume-check', '--book', batchBook, '--episode', '1', '--reason', '测试Checker中断']);

@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { assertRequestMatches, assembleStoryboardStage, buildStoryboardRequest, extractJson } = require('../../story-script/scripts/review-contract');
 
 const VALIDATOR = path.join(__dirname, 'validate-storyboard.js');
 
@@ -42,33 +43,11 @@ function findRoot(start) {
   }
 }
 
-function jsonObject(text, marker) {
-  const markerIndex = text.lastIndexOf(marker);
-  if (markerIndex < 0) throw new Error(`阶段输出缺少 ${marker}`);
-  const start = text.indexOf('{', markerIndex);
-  if (start < 0) throw new Error(`${marker} 后缺少JSON对象`);
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let i = start; i < text.length; i += 1) {
-    const char = text[i];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (char === '\\') escaped = true;
-      else if (char === '"') inString = false;
-      continue;
-    }
-    if (char === '"') inString = true;
-    else if (char === '{') depth += 1;
-    else if (char === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        try { return JSON.parse(text.slice(start, i + 1)); }
-        catch (error) { throw new Error(`${marker} 不是合法JSON：${error.message}`); }
-      }
-    }
-  }
-  throw new Error(`${marker} JSON对象不完整`);
+function stageObject(text, expectedStage, request) {
+  const parsed = extractJson(text, ['STAGE_DECISION_JSON', 'STAGE_ATTESTATION_JSON']);
+  if (parsed.value?.type !== 'storyboard-stage-decision') return parsed.value;
+  if (!request) throw new Error('STAGE_DECISION_JSON需要当前packet中的review_request');
+  return assembleStoryboardStage(request, parsed.value, expectedStage);
 }
 
 function assertHash(actual, expected, label) {
@@ -159,18 +138,35 @@ function main() {
       specHash: hash(spec),
       checkerHash: hash(checker),
     };
-    const mapping = jsonObject(read(args.mapping), 'STAGE_ATTESTATION_JSON');
-    const visual = jsonObject(read(args.visual), 'STAGE_ATTESTATION_JSON');
+    const packetFile = path.join(directory, `.第${label}集.packet.json`);
+    const packet = fs.existsSync(packetFile) ? JSON.parse(read(packetFile)) : null;
+    const request = packet?.review_request || null;
+    const warnings = validationWarnings(draft, mode, path.join(book, '剧本'));
+    if (request) {
+      const expectedRequest = buildStoryboardRequest({
+        episode: args.episode,
+        mode,
+        source_sha256: context.sourceHash,
+        script_sha256: context.scriptHash,
+        storyboard_sha256: context.storyboardHash,
+        spec_sha256: context.specHash,
+        checker_rules_sha256: context.checkerHash,
+        warning_ids: warnings.map((item) => item.id),
+      });
+      assertRequestMatches(request, expectedRequest, `${path.basename(packetFile)} review_request`);
+    }
+    const mapping = stageObject(read(args.mapping), 'MAPPING', request);
+    const visual = stageObject(read(args.visual), 'VISUAL', request);
     verifyStage(mapping, 'MAPPING', context);
     verifyStage(visual, 'VISUAL', context);
     if (mapping.warnings.length !== 0) throw new Error('MAPPING阶段不得承载机械warning判断');
-    const warnings = validationWarnings(draft, mode, path.join(book, '剧本'));
     verifyWarningDecisions(warnings, visual.warnings);
     const review = {
       schema_version: 1,
       episode: args.episode,
       mode,
       verdict: 'PASS',
+      ...(request ? { review_request_sha256: request.request_sha256 } : {}),
       source_sha256: context.sourceHash,
       script_sha256: context.scriptHash,
       storyboard_sha256: context.storyboardHash,

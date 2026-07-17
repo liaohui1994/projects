@@ -22,7 +22,7 @@ description: 将小说式或叙事式漫剧正文转换为通常每集4-6个、�
 
 剧本阶段按整集执行：`Writer转换整集 → script-checker → Writer修复（如有问题）→ 复检 → PASS`。Checker PASS 前不得生成正式剧本。
 
-每次调用 `script-checker` 时显式指定 `model: "sonnet"` 和 `run_in_background: false`，不要在活动审核过程中修改 `.claude/agents/script-checker.md`，否则当前未发布review会失效。已发布manifest中的Checker规则SHA是当时发布版本记录，后续规则升级不追溯破坏旧正式稿锁。单次 Checker 调用最多5分钟；最后一次工具调用或文本活动后180秒仍无新输出，立即终止本次调用。`API Error: Failed to parse JSON`、网络/网关错误、模型过载、子代理提前终止和超时都属于调用失败，不代表 Checker 写出了非法审查JSON。 调用层不使用 Structured Output；Checker 返回的完整普通文本先保存，再由本地 `extract-review-json.js` 提取凭证。
+每次调用 `script-checker` 时显式指定 `model: "sonnet"` 和 `run_in_background: false`，不要在活动审核过程中修改 `.claude/agents/script-checker.md`，否则当前未发布review会失效。已发布manifest中的Checker规则SHA是当时发布版本记录，后续规则升级不追溯破坏旧正式稿锁。单次 Checker 调用最多5分钟；最后一次工具调用或文本活动后180秒仍无新输出，立即终止本次调用。`API Error: Failed to parse JSON`、网络/网关错误、模型过载、子代理提前终止和超时都属于调用失败，不代表 Checker 写出了非法审查JSON；普通文字、缺少 `REVIEW_DECISION_JSON`（旧版兼容凭证除外）或JSON结构不合格则属于 `CHECKER_OUTPUT_INVALID`。调用层不使用 Structured Output；Checker 返回的完整普通文本先保存，再由本地 `extract-review-json.js` 提取并组装凭证。
 
 首次真实调用失败时，只允许启动一个新的独立Checker重试一次。重试仍须保留当前阶段审查范围、全部当前WARNING id、五个SHA和Writer内部候选切场表；缩小上下文只能删除无关历史、重复说明和已由精确路径替代的内联全文，不得改成“直接给JSON”或省略语义检查。用户主动停止、父任务取消或会话中断不计为Checker失败，也不得自动把当前集标为阻塞；保留草稿并在恢复后执行 `resume-check` 刷新当前草稿SHA和packet，再从未完成阶段重新调用。只有同一 Checker 调用两次独立Checker均实际启动且因API、网络、过载、超时或无响应失败时，才执行 `story-script.js block --book "书名" --episode X --reason "script-checker unavailable or non-returning at <STAGE>"`，再报告 `BLOCKED: script-checker unavailable or non-returning at <STAGE>`；不得继续等待、并发启动更多Checker、改用其他职责Agent、手写review或退化为Writer自写自审。若用户在阻塞后明确说“用deepseek”或“走外部Checker”，允许改用 `external-check` 备用通道；它不是其他职责Agent，而是本地脚本直接调用外部模型API，并仍使用同一审查规则、同一发布凭证校验和同一失败即阻塞原则。
 
@@ -35,13 +35,16 @@ description: 将小说式或叙事式漫剧正文转换为通常每集4-6个、�
 - 必须先存在当前草稿、最新 `.第XX集.packet.json` 和 Writer内部候选切场表。候选表默认路径为 `剧本/.第XX集.candidates.md`，或通过 `--candidate-file` 指定；缺少候选表时必须阻塞，不得让备用模型只凭草稿反推。
 - 外部备用Checker必须覆盖与 `script-checker` 相同的事实、说话人、关系、因果、容量、对白、情绪、衔接、钩子和 warning 语义；PASS 后只生成 `.第XX集.review.json`，仍需再执行 `publish`。
 - 默认环境变量：`DEEPSEEK_API_KEY`、`DEEPSEEK_API_BASE`、`DEEPSEEK_MODEL`；也可用通用 `CHECKER_API_KEY`、`CHECKER_API_BASE`、`CHECKER_MODEL`。不要把 key 写进项目文件、命令行参数、草稿或运行日志。
+- 外部Checker失败必须区分 `CHECKER_OUTPUT_INVALID`（返回内容但没有合法凭证）、`CHECKER_AUTH_FAILED`（401/403）、`CHECKER_CONFIG_INVALID`（本地配置缺失）、`CHECKER_PACKET_STALE`（packet与当前草稿或warning快照不一致）、`CHECKER_INPUT_CHANGED`（审查期间草稿变化）和 `CHECKER_UNAVAILABLE`（网络、超时、过载或无响应）；不能把这些原因统一记为 `CHECKER_REVIEW_STALE`。
+- `CHECKER_OUTPUT_INVALID` 只允许对同一版本草稿重试一次；`CHECKER_AUTH_FAILED` 不自动重试或切换外部服务，先修复本地API配置；任何错误都不得生成、补写或修改review凭证。
 
 ### Checker 防卡策略
 
 - 调用Checker前必须先确认 `write` 已输出 `PASS ...草稿已通过确定性内容校验` 和 `PACKET 已刷新`；不要在同一草稿未变化时重复运行 `check/write` 制造循环。
-- `script-checker` 一次审查当前整集，覆盖事实、说话人、关系、因果、容量、对白、情绪、衔接、钩子和 warning 语义，并在 PASS 时输出唯一正式 `REVIEW_ATTESTATION_JSON`。
+- `script-checker` 一次审查当前整集，覆盖事实、说话人、关系、因果、容量、对白、情绪、衔接、钩子和 warning 语义；PASS 时只输出绑定 `.packet.json` 中 `review_request.request_sha256` 的 `REVIEW_DECISION_JSON`，由本地工具组装正式 `REVIEW_ATTESTATION_JSON`。
 - 正文、草稿和规范让Checker按路径读取，不把无关历史、整批内容或多集全文塞进提示。
 - 一次Checker调用只审一集、一个草稿SHA。若草稿SHA和packet不一致，先运行 `write` 或 `resume-check`，不得让Checker审过期版本。
+- 外部Checker提交前后都必须复核草稿SHA；提交前packet、草稿和warning快照必须一致，返回后草稿发生变化时废弃本次输出，不生成review。
 - 单段Checker最多5分钟；最后一次工具调用或文本活动后180秒无新输出，按该段失败处理并立即退出等待。
 - 同一 Checker 调用第一次失败只允许用同一packet重试一次；第二次仍失败才标记 `script-checker unavailable or non-returning`，并在原因中写明失败类型。用户中断、父任务取消或会话中断不算失败，恢复时直接 `resume-check`，从未完成阶段继续。
 - 如果Checker已经返回PASS但未保存 `.第XX集.review.json`，先把原始输出保存成文本，再用 `publish --checker-output <file>` 提取凭证；不要重新审同一份未变化草稿。
@@ -49,15 +52,15 @@ description: 将小说式或叙事式漫剧正文转换为通常每集4-6个、�
 
 ### Checker 输入包模板（复用）
 
-- 每次只发送一个最小充分输入包：项目根目录、书目目录、目标集数、正文路径、整集临时剧本路径或完整文本、待检剧本SHA、正文SHA、规范SHA、Checker规则SHA、候选切场表SHA、全部当前 `WARNING id`、上一集必要状态、Writer内部候选切场表。
+- 每次只发送一个最小充分输入包：项目根目录、书目目录、目标集数、正文路径、整集临时剧本路径或完整文本、待检剧本SHA、正文SHA、规范SHA、Checker规则SHA、候选切场表SHA、`.packet.json` 中 `current.validation` 的全部当前 `WARNING id/code/location/message`、上一集必要状态、Writer内部候选切场表。warning快照的draft SHA必须与待检草稿一致，缺失或不一致时先执行 `write/resume-check`，不得从候选表猜warning。
 - 候选切场表必须保留最终采用方案，不得只给场数结论；至少覆盖4-6推荐区间和最终采用方案，其他关键候选参与判断时也要记录采用或淘汰理由。
 - 允许附带与本集直接相关的追踪信息，但只作冲突兜底；不得塞无关历史、多集全文、上一轮失败解释或重复说明，也不得删掉事实链、说话人、关系、动作因果、容量、警告和候选切场这类判断依据。
 - 缺少任一必需字段时，先补齐或返回 `BLOCKED`，不得用推测补空，也不得让Checker从草稿反推。
 
 ### Checker 输出硬门槛（复用）
 
-- Checker最终凭证只认 `REVIEW_ATTESTATION_JSON`。剧本凭证必须包含候选切场表SHA、4-6推荐区间及实际采用场数的逐项决定和全部相邻场景边界复核；缺任一项不得发布。
-- PASS时可以给一句简短结论，但最后必须紧跟唯一 `REVIEW_ATTESTATION_JSON`，JSON后不得再追加任何文字。
+- Checker输出只认 `REVIEW_DECISION_JSON`（旧版完整 `REVIEW_ATTESTATION_JSON` 仅作兼容）。决策必须携带当前 packet 的 `request_sha256`，按 warning 数字索引逐项给出 `decision/reason`，并覆盖候选切场方案、实际采用场数和全部相邻场景边界；本地提取器负责注入不可变SHA、warning ID并组装正式凭证，禁止手写或补改 review。
+- PASS时最终输出必须严格为 `REVIEW_DECISION_JSON:` 加一个可解析JSON对象；不得在标记前输出审查表、在JSON外加Markdown围栏或追加任何文字。FAIL/BLOCKED不得输出JSON。
 - FAIL/BLOCKED时只输出问题清单和原因，不要混写PASS凭证，不要写修改后的完整剧本。
 
 ## 通用性原则
@@ -103,8 +106,8 @@ description: 将小说式或叙事式漫剧正文转换为通常每集4-6个、�
 | `/story-script review-mode --provider deepseek|default` | 切换当前项目的审查偏好；`deepseek` 表示后续审查默认走外部备用通道，`default` 表示回到 `script-checker` |
 | `/story-script review-status` | 查看当前项目的审查偏好 |
 | `/story-script external-check 第X集 --provider deepseek` | 用户明确要求备用审查时，绕过Claude子代理层，直接调用外部模型API审查同一草稿；缺候选切场表、API失败、输出不合格或未生成合法PASS凭证时不发布 |
-| `/story-script publish 第X集` | 发布已通过Checker的草稿；缺少 `.第XX集.review.json` 时阻塞并写运行日志，正式剧本已存在时拒绝覆盖 |
-| `/story-script publish 第X集 --checker-output <file>` | 始终优先从本次Checker原始输出提取最新 `REVIEW_ATTESTATION_JSON`；旧 `.review.json` 会先归档，外层同名包装会自动规范化 |
+| `/story-script publish 第X集` | 发布已通过Checker的草稿；缺少 `.第XX集.review.json` 时阻塞并写运行日志；review已过期时自动归档并提示 `resume-check → script-checker`，活动修复由恢复入口自动使用 `write --repair`；正式剧本已存在时拒绝覆盖 |
+| `/story-script publish 第X集 --checker-output <file>` | 从本次Checker原始输出提取 `REVIEW_DECISION_JSON`，按当前 packet 组装正式 `REVIEW_ATTESTATION_JSON`；旧 `.review.json` 会先归档，完整旧版凭证仅走兼容校验 |
 | `/story-script publish 第X集 --replace` | 覆盖发布已通过Checker的新草稿；发布器先备份旧正式版，且不能覆盖“跳过”状态 |
 | `/story-script recover-draft 第X集` | 将未锁正式稿复制回 `.第XX集.draft.md` 供修复，不删除正式稿，并把该集标为阻塞 |
 | `/story-script resume-publish 第X集` | 草稿和review已存在时继续发布，默认按 `--replace` 覆盖未锁正式稿 |
@@ -306,7 +309,7 @@ node .claude/skills/story-script/scripts/manage-script-files.js --directory "书
 
 任一场超过容量、切断完整事件链、并列两个无直接因果关系的主事件、地点或时间明显变化却未切场、只能依赖大量动作同时发生才能塞入15秒、为减少场数删除必要反应，均不算可执行。为增加场数制造空镜、重复反应或无新增信息场景，同样不算可执行。
 
-内部候选切场表至少记录：`场景｜主事件链｜动作节拍｜起点状态｜结束落点｜不可拆链｜台词区间｜复杂度触发项｜容量风险`，并附4-6推荐区间和最终采用场数的逐项“采用/淘汰+一句话依据”；若其他关键候选参与判断，也必须记录。它不写入正式剧本，但必须交给Checker核对。若4场可执行就用4场；只有容量或事件边界确有需要时才增加场数，超过6场时仍按最少可执行方案记录，不得把6场当封顶。
+内部候选切场表至少记录：`场景｜主事件链｜动作节拍｜起点状态｜结束落点｜不可拆链｜台词区间｜复杂度触发项｜容量风险`，并附4-6推荐区间和最终采用场数的逐项“采用/淘汰+一句话依据”；若其他关键候选参与判断，也必须记录。它是Writer提出的待采纳方案，不是PASS凭证；必须交给Checker对照正文和当前草稿独立核对。若任务包带有 `current.accepted_scene_split`，候选表还要明确继续采用上一正式版本的切分逻辑，或说明本次修订的具体边界与容量依据。若4场可执行就用4场；只有容量或事件边界确有需要时才增加场数，超过6场时仍按最少可执行方案记录，不得把6场当封顶。
 
 候选表还必须逐一标出最终方案的相邻场景边界。每个边界说明前一场落点与后一场新起点，确认没有切断能力口令与结果、出手与命中、提问与关键回答、道具交出与接住、揭露与必要反应或完整台词。Checker必须独立复核这些边界，不得照抄Writer结论。
 
@@ -365,14 +368,14 @@ node .claude/skills/story-script/scripts/story-script.js write --book "书名" -
 
    它会写入运行日志，但不会更新完成进度。
 2. 计算正文、临时稿、规范、Checker规则和候选切场表的SHA256，将五个指纹、确定性校验产生的全部 `WARNING id`、上一集状态和内部候选切场表提交给对应阶段 Checker；调用前逐项确认这些输入均存在，缺少候选切场表时由Writer先补齐，不得让Checker从草稿反推。
-3. 调用一次 `script-checker` 审查整集。Checker 必须覆盖事实链、说话人、人物关系、因果、容量、对白可执行性、情绪依据、上一集衔接、结尾钩子和 warning 语义，并逐一复核4-6推荐区间及实际采用场数的取舍和全部相邻场景边界。任何边界切断完整事件链时必须FAIL；PASS时输出包含 `candidate_sha256` 和 `scene_count_decision` 的正式 `REVIEW_ATTESTATION_JSON`。
+3. 调用一次 `script-checker` 审查整集。Checker 必须覆盖事实链、说话人、人物关系、因果、容量、对白可执行性、情绪依据、上一集衔接、结尾钩子和 warning 语义，并逐一复核4-6推荐区间及实际采用场数的取舍和全部相邻场景边界。任何边界切断完整事件链时必须FAIL；PASS时输出绑定 `packet.review_request.request_sha256`、包含 `warning_decisions`、`scene_count_decision` 和边界复核的 `REVIEW_DECISION_JSON`，不复制SHA。
    用户明确要求“用deepseek”时，使用同一质量门的备用入口：
 ```powershell
 node .claude/skills/story-script/scripts/story-script.js external-check --book "书名" --episode X --provider deepseek
 ```
    备用入口只保存合法 PASS 凭证，不修改草稿、不发布正式稿；缺少候选切场表、API错误、输出截断、JSON不合法、SHA不匹配或 warning 未逐条判断时都视为未通过。
 4. 任一阶段返回 `FAIL`：Writer一次性修复该阶段完整问题清单，再从受影响阶段提交复检；修复改动影响事实或切场时必须从 `事实链` 重审。同一问题连续两轮仍失败时返回 `BLOCKED: REPEATED_REPAIR_FAILURE`。
-5. `正式凭证` 返回 `PASS` 后，主Agent先确认 `warnings[].id` 与调用方提交的完整稳定ID逐字一致，并确认候选切场表SHA、实际场数、4-6推荐区间及实际采用场数决定、全部边界记录齐全，再把其 `REVIEW_ATTESTATION_JSON` 对象原样保存为 `剧本/.第XX集.review.json`；不得自行补写或修改 verdict、issues、warning决定、切分决定和语义状态。字段不一致时只要求Checker重出最终凭证，不重新读取和审查未变化的正文、规范与草稿。
+5. `正式凭证` 返回 `PASS` 后，主Agent把原始输出交给 `publish --checker-output`；本地提取器用当前 packet 的 request 组装并校验 `剧本/.第XX集.review.json`。主Agent不得自行补写或修改 verdict、issues、warning决定、切分决定和语义状态。字段不一致时只要求Checker重出当前决策，不重新读取和审查未变化的正文、规范与草稿。
 6. 再次运行：
 
 ```powershell
@@ -394,7 +397,7 @@ node .claude/skills/story-script/scripts/story-script.js publish --book "书名"
 node .claude/skills/story-script/scripts/story-script.js publish --book "书名" --episode X --checker-output "书名/剧本/.第XX集.checker.txt"
 ```
 
-统一入口会提取 `REVIEW_ATTESTATION_JSON`，提取失败或缺少凭证时写入 `PUBLISH_BLOCKED` 并把本集标为“阻塞”。此时不得用复制文件、手写状态或重跑 `update-script-state.js --finalize` 兜底；只能重新调用Checker取得合法凭证后再发布。
+统一入口会从 `REVIEW_DECISION_JSON`（或兼容的旧版 `REVIEW_ATTESTATION_JSON`）提取并按当前 request 组装正式凭证；提取失败、request不匹配或缺少凭证时写入 `PUBLISH_BLOCKED` 并把本集标为“阻塞”。此时不得用复制文件、手写状态或重跑 `update-script-state.js --finalize` 兜底；只能重新调用Checker取得当前版本合法决策后再发布。
 
 重做已有正式版时追加 `--replace`。发布器会先去重备份，再在同一事务中安装草稿、更新语义状态和机器字段、生成SHA锁、执行锁定复验，最后清理草稿与审查JSON；任一步失败都会恢复正式剧本、进度和状态。
 
@@ -431,7 +434,7 @@ node .claude/skills/story-script/scripts/story-script.js cleanup --book "书名"
 
 正式文件只能由发布事务落盘：
 
-- `script-checker` 在审查凭证的 `semantic_state` 中给出本集确认事实、人物/道具变化、结尾状态和下一集约束，并在 `scene_count_decision` 中给出实际采用场数、4-6推荐区间及实际采用场数的逐项理由、全部边界复核；发布器确定性写入累计状态、完成总结和manifest，不得让模型在发布后自由改写。
+- `script-checker` 在审查凭证的 `semantic_state` 中给出本集确认事实、人物/道具变化、结尾状态和下一集约束，并在 `scene_count_decision` 中给出实际采用场数、4-6推荐区间及实际采用场数的逐项理由、全部边界复核；这份结论是Checker采纳后的正式切分锁。发布器确定性写入累计状态、完成总结和manifest，后续剧本任务包和SCRIPT_MODE分镜任务包只读消费，不得让模型在发布后自由改写。
 - 进度行只允许 `待写|已完成|跳过|阻塞`；轮次、force和修订说明单独写入 `复检说明`。
 - 状态脚本只记录逐集语义审核和衔接信息；`正文SHA256`、`剧本SHA256`、`规范SHA256`、`Checker规则SHA256` 及锁定版本统一记录在 `.第XX集.manifest.json`。未发布review绑定的任一当前输入变化时必须重新Checker；发布后只有正文、正式剧本或状态锁变化会使该集锁失效，规范与Checker规则SHA保留为发布时版本记录，不追溯要求旧集重审。
 - 每个正式剧本必须且只能对应一个 `### 第XX集审核`，其中至少包含唯一的 `- 场景数：N`、`- 预计总时长：N秒` 和 `- Checker：PASS`；校验器必须核对记录场景数与正式文件一致、预计总时长等于场景数乘15秒。

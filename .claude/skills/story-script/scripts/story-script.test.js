@@ -14,6 +14,7 @@ const publisher = path.join(__dirname, 'publish-script.js');
 const initializer = path.join(__dirname, 'init-script-project.js');
 const cli = path.join(__dirname, 'story-script.js');
 const extractor = path.join(__dirname, 'extract-review-json.js');
+const externalChecker = path.join(__dirname, 'external-checker.js');
 const summaryBuilder = path.join(__dirname, 'rebuild-completion-summary.js');
 const skillFile = path.join(__dirname, '..', 'SKILL.md');
 
@@ -463,6 +464,16 @@ function main() {
     write(missingSourceOutput, `VERDICT: PASS\nREVIEW_ATTESTATION_JSON:\n${JSON.stringify(missingSourceReview, null, 2)}\n`);
     const missingSourceExtraction = run([extractor, '--input', missingSourceOutput, '--output', path.join(extractScripts, '.invalid.review.json'), '--episode', '1'], 1);
     if (!missingSourceExtraction.stderr.includes('source_sha256')) throw new Error('凭证提取器未提前拒绝缺少正文SHA的剧本review');
+    const uppercaseOutput = path.join(extractScripts, '.第01集.uppercase-checker.txt');
+    const uppercaseReview = { ...extractedReview };
+    ['source_sha256', 'script_sha256', 'spec_sha256', 'checker_rules_sha256', 'candidate_sha256'].forEach((field) => {
+      uppercaseReview[field] = uppercaseReview[field].toUpperCase();
+    });
+    write(uppercaseOutput, `VERDICT: PASS\nREVIEW_ATTESTATION_JSON:\n${JSON.stringify(uppercaseReview, null, 2)}\n`);
+    const uppercaseExtraction = run([extractor, '--input', uppercaseOutput, '--output', path.join(extractScripts, '.uppercase.review.json'), '--episode', '1']);
+    const normalizedReview = JSON.parse(fs.readFileSync(path.join(extractScripts, '.uppercase.review.json'), 'utf8'));
+    if (!uppercaseExtraction.stdout.includes('PASS') || normalizedReview.source_sha256 !== extractedReview.source_sha256
+      || normalizedReview.script_sha256 !== extractedReview.script_sha256) throw new Error('凭证提取器未统一SHA十六进制大小写');
     write(path.join(extractScripts, '.第01集.review.json'), '{"schema_version":1,"episode":1,"verdict":"FAIL"}\n');
     const extractPacket = path.join(extractScripts, '.第01集.packet.json');
     write(extractPacket, '{}\n');
@@ -472,6 +483,66 @@ function main() {
     if (fs.existsSync(path.join(extractScripts, '.第01集.review.json'))) throw new Error('自动发布后未清理review.json');
     if (fs.existsSync(extractPacket)) throw new Error('发布锁定后未自动清理packet.json');
     if (!fs.readFileSync(path.join(extractScripts, '00_剧本运行日志.md'), 'utf8').includes('REVIEW_SAVED')) throw new Error('自动提取review未写运行日志');
+
+    const externalConfigBook = path.join(root, '外部Checker配置诊断测试书');
+    const externalConfigScripts = path.join(externalConfigBook, '剧本');
+    write(path.join(externalConfigBook, '正文', '第01集.md'), '外部Checker配置诊断正文。\n');
+    run([initializer, '--book', externalConfigBook]);
+    write(path.join(externalConfigScripts, '.第01集.draft.md'), `# 第01集：外部Checker配置诊断\n\n${scenes}`);
+    writeCandidate(externalConfigScripts);
+    run([cli, 'write', '--book', externalConfigBook, '--episode', '1']);
+    const externalConfigResult = run([externalChecker, '--directory', externalConfigScripts, '--episode', '1', '--provider', 'missingprovider'], 1, {
+      MISSINGPROVIDER_API_BASE: '',
+      MISSINGPROVIDER_API_KEY: '',
+      MISSINGPROVIDER_MODEL: '',
+      CHECKER_API_BASE: '',
+      CHECKER_API_KEY: '',
+      CHECKER_MODEL: '',
+    });
+    if (!externalConfigResult.stderr.includes('CHECKER_CONFIG_INVALID') || fs.existsSync(path.join(externalConfigScripts, '.第01集.review.json'))) {
+      throw new Error('外部Checker缺少配置时未明确返回配置错误或错误生成review');
+    }
+
+    const decisionBook = path.join(root, 'decision凭证测试书');
+    const decisionScripts = path.join(decisionBook, '剧本');
+    write(path.join(decisionBook, '正文', '第01集.md'), 'decision凭证正文。\n');
+    run([initializer, '--book', decisionBook]);
+    const decisionDraft = path.join(decisionScripts, '.第01集.draft.md');
+    write(decisionDraft, `# 第01集：decision凭证\n\n${scenes}`);
+    writeCandidate(decisionScripts);
+    run([cli, 'write', '--book', decisionBook, '--episode', '1']);
+    const decisionPacket = JSON.parse(fs.readFileSync(path.join(decisionScripts, '.第01集.packet.json'), 'utf8'));
+    const request = decisionPacket.review_request;
+    const decision = {
+      schema_version: 2,
+      type: 'script-review-decision',
+      episode: 1,
+      request_sha256: request.request_sha256,
+      verdict: 'PASS',
+      issues: [],
+      warning_decisions: request.warning_ids.map((_, index) => ({ index, decision: 'ACCEPT', reason: '测试警告已结合当前动作和语境判断' })),
+      scene_count_decision: {
+        selected: request.scene_count.selected,
+        minimum_executable: true,
+        options: request.scene_count.option_counts.map((sceneCount) => ({
+          scene_count: sceneCount,
+          decision: sceneCount === request.scene_count.selected ? 'ACCEPT' : 'REJECT',
+          reason: sceneCount === request.scene_count.selected ? '当前场数保持完整事件链且容量可执行' : '该候选会拆散事件链或制造无新增信息场景',
+        })),
+        boundary_audit: request.scene_count.boundary_after_scenes.map((afterScene) => ({
+          after_scene: afterScene,
+          decision: 'PASS',
+          reason: `边界${afterScene}前事件结果已落地，未切断完整动作链`,
+        })),
+      },
+      semantic_state: { 确认事实: 'decision凭证测试事实', '人物/道具变化': '无', 结尾状态: '测试结尾', 下一集约束: '无' },
+    };
+    const decisionOutput = path.join(decisionScripts, '.第01集.decision-checker.txt');
+    write(decisionOutput, `REVIEW_DECISION_JSON:\n${JSON.stringify(decision, null, 2)}\n`);
+    run([cli, 'publish', '--book', decisionBook, '--episode', '1', '--checker-output', decisionOutput]);
+    if (!fs.existsSync(path.join(decisionScripts, '第01集.md')) || fs.existsSync(path.join(decisionScripts, '.第01集.review.json'))) {
+      throw new Error('script review_request decision未能组装并发布正式剧本');
+    }
 
     const wrappedReviewBook = path.join(root, '包装凭证测试书');
     const wrappedReviewScripts = path.join(wrappedReviewBook, '剧本');
@@ -527,6 +598,33 @@ function main() {
     const expiredReviewWrite = run([cli, 'write', '--book', invalidReviewBook, '--episode', '1']);
     if (!expiredReviewWrite.stdout.includes('CHECKER_REVIEW_EXPIRED')) throw new Error('write未提示旧review自动过期');
     if (fs.existsSync(path.join(invalidReviewScripts, '.第01集.review.json'))) throw new Error('write未归档过期review');
+    write(path.join(invalidReviewScripts, '.第01集.review.json'), `${JSON.stringify({
+      schema_version: 1,
+      episode: 1,
+      verdict: 'PASS',
+      issues: [],
+      script_sha256: '0'.repeat(64),
+      source_sha256: hash(path.join(invalidReviewBook, '正文', '第01集.md')),
+      spec_sha256: hash(path.join(root, '剧本规范.md')),
+      checker_rules_sha256: hash(path.join(root, '.claude', 'agents', 'script-checker.md')),
+      candidate_sha256: hash(path.join(invalidReviewScripts, '.第01集.candidates.md')),
+      warnings: [],
+      scene_count_decision: sceneCountDecision(4),
+      semantic_state: {
+        确认事实: '旧凭证测试',
+        '人物/道具变化': '无',
+        结尾状态: '旧review应过期',
+        下一集约束: '无',
+      },
+    }, null, 2)}\n`);
+    const expiredReviewPublish = run([cli, 'publish', '--book', invalidReviewBook, '--episode', '1'], 1);
+    if (!expiredReviewPublish.stderr.includes('CHECKER_REVIEW_STALE') || !expiredReviewPublish.stderr.includes('resume-check')) throw new Error('publish未明确归档过期review并提示统一恢复入口');
+    if (fs.existsSync(path.join(invalidReviewScripts, '.第01集.review.json'))) throw new Error('publish未归档过期review');
+    const expiredReviewResume = run([cli, 'resume-check', '--book', invalidReviewBook, '--episode', '1']);
+    if (!expiredReviewResume.stdout.includes('PASS 第01集草稿已通过确定性内容校验')
+      || !fs.existsSync(path.join(invalidReviewScripts, '.第01集.packet.json'))) {
+      throw new Error('resume-check未从publish产生的过期review阻塞恢复Checker流程');
+    }
 
     const publishBook = path.join(root, '发布测试书');
     const publishScripts = path.join(publishBook, '剧本');
@@ -541,6 +639,15 @@ function main() {
     const warningCheck = JSON.parse(run([validator, '--content-only', '--json', publishDraft]).stdout);
     const warning = warningCheck.reports.find((item) => item.level === 'WARNING');
     if (!warning) throw new Error('发布测试未生成预期警告');
+    run([cli, 'write', '--book', publishBook, '--episode', '1']);
+    const publishPacket = JSON.parse(fs.readFileSync(path.join(publishScripts, '.第01集.packet.json'), 'utf8'));
+    const expectedWarningIds = warningCheck.reports.filter((item) => item.level === 'WARNING').map((item) => item.id);
+    const packetWarningIds = publishPacket.current.validation?.warnings?.map((item) => item.id) || [];
+    if (publishPacket.current.validation?.draft_sha256 !== hash(publishDraft)
+      || publishPacket.current.validation?.warning_count !== expectedWarningIds.length
+      || expectedWarningIds.some((id) => !packetWarningIds.includes(id))) {
+      throw new Error('剧本packet未保存与当前草稿SHA绑定的完整warning快照');
+    }
     const review = {
       schema_version: 1,
       episode: 1,
@@ -618,6 +725,12 @@ function main() {
     if (!fs.existsSync(path.join(overPreferredPublishScripts, '第01集.md'))) throw new Error('7场软限制发布未生成正式剧本');
     const overPreferredManifest = JSON.parse(fs.readFileSync(path.join(overPreferredPublishScripts, '.第01集.manifest.json'), 'utf8'));
     if (overPreferredManifest.scene_count_decision.selected !== 7 || overPreferredManifest.scene_count_decision.options.length !== 4) throw new Error('7场发布manifest未保存完整切分决策');
+    run([cli, 'prepare', '--book', overPreferredPublishBook, '--episode', '1']);
+    const overPreferredPacket = JSON.parse(fs.readFileSync(path.join(overPreferredPublishScripts, '.第01集.packet.json'), 'utf8'));
+    if (overPreferredPacket.current.accepted_scene_split?.status !== 'CHECKER_ACCEPTED'
+      || overPreferredPacket.current.accepted_scene_split?.decision?.selected !== 7) {
+      throw new Error('后续剧本任务包未携带已发布并由Checker采纳的切分锁');
+    }
     run([validator, '--lock-only', '--episode', '1', overPreferredPublishScripts]);
 
     const publishFormal = path.join(publishScripts, '第01集.md');
@@ -668,6 +781,9 @@ function main() {
     write(publishDraft, `# 第01集：计划重写\n\n${scenes.replace('甲完成动作1。', '甲完成计划重写。')}`);
     replaceReview.script_sha256 = hash(publishDraft);
     replaceReview.semantic_state.结尾状态 = '计划重写完成';
+    run([cli, 'write', '--book', publishBook, '--episode', '1']);
+    const rewritePacket = path.join(publishScripts, '.第01集.packet.json');
+    if (fs.existsSync(rewritePacket)) replaceReview.review_request_sha256 = JSON.parse(fs.readFileSync(rewritePacket, 'utf8')).review_request?.request_sha256;
     write(publishReview, `${JSON.stringify(replaceReview, null, 2)}\n`);
     run([cli, 'publish', '--book', publishBook, '--episode', '1']);
     if (fs.existsSync(path.join(publishScripts, '00_剧本批量调度.json'))) throw new Error('重写计划完成后未自动清理批量调度');
@@ -722,6 +838,14 @@ function main() {
     writeCandidate(repairScripts);
     const adoptionWrite = run([cli, 'write', '--book', repairBook, '--episode', '1', '--repair']);
     if (!adoptionWrite.stdout.includes('PASS') || !fs.existsSync(repairDraft)) throw new Error('script write --repair未继续使用活动草稿');
+    write(repairDraft, fs.readFileSync(repairDraft, 'utf8').replace('第1场修复完成。', '第1场再次修复完成。'));
+    const revisedCandidate = writeCandidate(repairScripts);
+    const revisedCandidateText = fs.readFileSync(revisedCandidate, 'utf8');
+    const revisedRepairWrite = run([cli, 'write', '--book', repairBook, '--episode', '1', '--repair']);
+    if (!revisedRepairWrite.stdout.includes('PASS') || !fs.existsSync(revisedCandidate)
+      || fs.readFileSync(revisedCandidate, 'utf8') !== revisedCandidateText) {
+      throw new Error('活动修复草稿变化时错误归档了待Checker核对的新候选切场表');
+    }
 
     const sequenceBook = path.join(root, 'script-repair-sequence');
     const sequenceScripts = path.join(sequenceBook, '剧本');

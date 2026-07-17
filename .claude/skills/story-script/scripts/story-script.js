@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
+const { assertRequestMatches, buildScriptRequest } = require('./review-contract');
 
 const SCRIPT_DIR = __dirname;
 const INIT = path.join(SCRIPT_DIR, 'init-script-project.js');
@@ -218,19 +219,24 @@ function appendRunLog(runLog, episode, status, message) {
 
 function latestBlockedReason(runLog, episode) {
   if (!fs.existsSync(runLog)) return '';
-  const marker = `｜第${pad(episode)}集｜BLOCKED`;
   const lines = fs.readFileSync(runLog, 'utf8').replace(/^\uFEFF/u, '').split(/\r?\n/u);
   for (let i = lines.length - 1; i >= 0; i -= 1) {
     const line = lines[i];
-    if (!line.includes(marker)) continue;
     const parts = line.split('｜');
+    if (parts[1] !== `第${pad(episode)}集` || !['BLOCKED', 'PUBLISH_BLOCKED'].includes(parts[2])) continue;
     return parts.slice(3).join('｜').trim();
   }
   return '';
 }
 
 function isRecoverableCheckerBlock(reason) {
-  return /script-checker unavailable or non-returning|Checker.*(中断|不可用|无响应|超时|失败)|被中断|用户中断|会话中断|流程中断|恢复被中断/i.test(reason || '');
+  return /script-checker unavailable or non-returning|Checker.*(中断|不可用|无响应|超时|失败)|CHECKER_(?:OUTPUT_INVALID|AUTH_FAILED|CONFIG_INVALID|PACKET_STALE|INPUT_CHANGED|UNAVAILABLE|API_FAILED|REVIEW_(?:STALE|JSON_MISSING))|review.*(?:作废|缺少|过期)|被中断|用户中断|会话中断|流程中断|恢复被中断/i.test(reason || '');
+}
+
+function checkerFailureCode(output) {
+  const text = String(output || '');
+  const match = text.match(/\b(CHECKER_AUTH_FAILED|CHECKER_CONFIG_INVALID|CHECKER_PACKET_STALE|CHECKER_INPUT_CHANGED|CHECKER_OUTPUT_INVALID|CHECKER_UNAVAILABLE|CHECKER_API_FAILED)\b/u);
+  return match ? match[1] : 'CHECKER_FAILED';
 }
 
 function listEpisodes(bookPaths) {
@@ -273,6 +279,32 @@ function contentErrors(file) {
   } catch {
     return [{ code: 'VALIDATOR_OUTPUT_INVALID', message: '内容校验输出不可解析' }];
   }
+}
+
+function reportEpisode(report) {
+  const text = [path.basename(report.file || ''), report.location || '', report.message || ''].join(' ');
+  const match = text.match(/\u7b2c(\d{1,3})\u96c6/u);
+  return match ? Number(match[1]) : null;
+}
+
+function batchValidation(scriptDir) {
+  const content = runValidatorJson(['--content-batch', scriptDir]);
+  const lock = runValidatorJson(['--lock-all', scriptDir]);
+  const contentErrorsByEpisode = new Map();
+  (content.reports || []).filter((item) => item.level === 'ERROR').forEach((item) => {
+    const match = path.basename(item.file || '').match(/^\u7b2c(\d{2})\u96c6\.md$/u);
+    if (!match) return;
+    const episode = Number(match[1]);
+    contentErrorsByEpisode.set(episode, (contentErrorsByEpisode.get(episode) || 0) + 1);
+  });
+  const lockErrorEpisodes = new Set();
+  let globalLockError = false;
+  (lock.reports || []).filter((item) => item.level === 'ERROR').forEach((item) => {
+    const episode = reportEpisode(item);
+    if (episode === null) globalLockError = true;
+    else lockErrorEpisodes.add(episode);
+  });
+  return { contentErrorsByEpisode, lockErrorEpisodes, globalLockError };
 }
 
 function sha256Text(text) {
@@ -409,6 +441,40 @@ function normalizeWrappedReview(reviewFile) {
   }
 }
 
+function scriptReviewPreflight(bookPaths, episode, draftFile) {
+  const label = pad(episode);
+  const packetFile = path.join(bookPaths.scriptDir, `.第${label}集.packet.json`);
+  if (!fs.existsSync(packetFile)) return { ok: false, code: 'CHECKER_PACKET_STALE', reason: `缺少${path.basename(packetFile)}，请先执行write或resume-check` };
+  let packet;
+  try { packet = readJsonFile(packetFile); } catch (error) { return { ok: false, code: 'CHECKER_PACKET_STALE', reason: `packet不是合法JSON：${error.message}` }; }
+  if (!packet.review_request) return { ok: true, legacy: true, packet };
+  const spec = findUp(bookPaths.book, '剧本规范.md');
+  const checker = spec ? path.join(path.dirname(spec), '.claude', 'agents', 'script-checker.md') : '';
+  const source = episodeSourcePath(bookPaths, episode);
+  const candidate = path.join(bookPaths.scriptDir, `.第${label}集.candidates.md`);
+  if (![draftFile, source, spec, checker, candidate].every((file) => file && fs.existsSync(file))) {
+    return { ok: false, code: 'CHECKER_PACKET_STALE', reason: '当前审核输入文件不完整，请先执行write或resume-check' };
+  }
+  let validation;
+  try { validation = runValidatorJson(['--content-only', draftFile]); } catch (error) {
+    return { ok: false, code: 'CHECKER_PACKET_STALE', reason: `当前草稿无法完成确定性校验：${error.message}` };
+  }
+  if (!validation.ok || (validation.errors || 0) > 0) return { ok: false, code: 'CHECKER_INPUT_INVALID', reason: `当前草稿存在${validation.errors || 0}个确定性错误` };
+  const expected = buildScriptRequest({
+    episode,
+    source_sha256: sha256File(source),
+    script_sha256: sha256File(draftFile),
+    spec_sha256: sha256File(spec),
+    checker_rules_sha256: sha256File(checker),
+    candidate_sha256: sha256File(candidate),
+    warning_ids: (validation.reports || []).filter((item) => item.level === 'WARNING').map((item) => item.id),
+    selected_scene_count: (readTextIfExists(draftFile).match(/^【场景\d+】（约15秒）$/gmu) || []).length,
+  });
+  try { assertRequestMatches(packet.review_request, expected, `${path.basename(packetFile)} review_request`); }
+  catch (error) { return { ok: false, code: 'CHECKER_PACKET_STALE', reason: error.message }; }
+  return { ok: true, packet, request: packet.review_request, validation };
+}
+
 function reviewPublishBlocker(bookPaths, episode, reviewFile, draftFile) {
   const label = pad(episode);
   let review;
@@ -424,6 +490,14 @@ function reviewPublishBlocker(bookPaths, episode, reviewFile, draftFile) {
   if (review.episode !== episode) return `第${label}集review.json集数与草稿不一致`;
   if (review.verdict !== 'PASS') return `第${label}集review.json verdict 不是 PASS`;
   if (!Array.isArray(review.issues) || review.issues.length !== 0) return `第${label}集review.json仍包含未解决 issues`;
+  const packetFile = path.join(bookPaths.scriptDir, `.第${label}集.packet.json`);
+  if (fs.existsSync(packetFile)) {
+    let packet;
+    try { packet = readJsonFile(packetFile); } catch (error) { return `第${label}集packet不是合法JSON：${error.message}`; }
+    if (packet?.review_request && review.review_request_sha256 !== packet.review_request.request_sha256) {
+      return `第${label}集review.json未绑定当前review_request；请勿手写旧版REVIEW_ATTESTATION_JSON，必须让Checker输出REVIEW_DECISION_JSON后使用 --checker-output 组装`;
+    }
+  }
   if (Object.prototype.hasOwnProperty.call(review, 'draft_sha256')) {
     return `第${label}集review.json使用了无效字段draft_sha256；正式凭证只认Checker生成的script_sha256，旧review已作废，必须重新调用Checker，不得手动补改SHA`;
   }
@@ -439,8 +513,8 @@ function reviewPublishBlocker(bookPaths, episode, reviewFile, draftFile) {
   ];
   for (const [field, file, name] of files) {
     if (!file || !fs.existsSync(file)) return `第${label}集review.json对应${name}不存在`;
-    if (!/^[a-f0-9]{64}$/u.test(review[field] || '')) return `第${label}集review.json缺少合法${field}；必须重新调用Checker生成正式凭证，不得手动补改SHA`;
-    if (review[field] !== sha256File(file)) {
+    if (!/^[a-f0-9]{64}$/iu.test(review[field] || '')) return `第${label}集review.json缺少合法${field}；必须重新调用Checker生成正式凭证，不得手动补改SHA`;
+    if (review[field].toLowerCase() !== sha256File(file)) {
       return `第${label}集review.json的${name}SHA与当前文件不匹配；${name === '草稿' ? '草稿在审核后发生了变化，' : ''}旧review已作废，必须重新调用Checker，不得手动补改SHA`;
     }
   }
@@ -455,7 +529,9 @@ function reviewPublishBlocker(bookPaths, episode, reviewFile, draftFile) {
   const expectedWarnings = (validation.reports || []).filter((item) => item.level === 'WARNING').map((item) => item.id);
   const actualWarnings = Array.isArray(review.warnings) ? review.warnings.map((item) => item && item.id) : [];
   if (expectedWarnings.length !== actualWarnings.length || expectedWarnings.some((id) => !actualWarnings.includes(id))) {
-    return `第${label}集review.json的warning决定与当前草稿校验结果不一致`;
+    const missing = expectedWarnings.filter((id) => !actualWarnings.includes(id));
+    const extra = actualWarnings.filter((id) => !expectedWarnings.includes(id));
+    return `第${label}集review.json的warning决定与当前草稿校验结果不一致（缺失：${missing.join('、') || '无'}；多余：${extra.join('、') || '无'}）`;
   }
   const warningIds = new Set();
   for (const item of review.warnings) {
@@ -514,15 +590,22 @@ function reviewPublishBlocker(bookPaths, episode, reviewFile, draftFile) {
 
 function extractLatestReview(bookPaths, args, reviewFile) {
   const temporary = `${reviewFile}.next-${process.pid}`;
+  const packetFile = path.join(bookPaths.scriptDir, `.第${pad(args.episode)}集.packet.json`);
+  const draft = path.join(bookPaths.scriptDir, `.第${pad(args.episode)}集.draft.md`);
+  const preflight = scriptReviewPreflight(bookPaths, args.episode, draft);
+  if (!preflight.ok) {
+    const rejected = { status: 1, stdout: '', stderr: `ERROR ${preflight.code}：${preflight.reason}\n` };
+    process.stderr.write(rejected.stderr);
+    return rejected;
+  }
   fs.rmSync(temporary, { force: true });
-  const extraction = runNode([REVIEW_EXTRACTOR, '--input', path.resolve(args.checkerOutput), '--output', temporary, '--episode', String(args.episode)]);
+  const extraction = runNode([REVIEW_EXTRACTOR, '--input', path.resolve(args.checkerOutput), '--output', temporary, '--episode', String(args.episode), '--request', packetFile]);
   if (extraction.status !== 0) {
     process.stdout.write(extraction.stdout);
     process.stderr.write(extraction.stderr);
     fs.rmSync(temporary, { force: true });
     return extraction;
   }
-  const draft = path.join(bookPaths.scriptDir, `.第${pad(args.episode)}集.draft.md`);
   const blocker = reviewPublishBlocker(bookPaths, args.episode, temporary, draft);
   if (blocker) {
     fs.rmSync(temporary, { force: true });
@@ -543,7 +626,7 @@ function reviewMatchesCurrentInputs(bookPaths, episode, draftSha) {
   return reviewPublishBlocker(bookPaths, episode, files.review, files.draft) === '';
 }
 
-function invalidateRepairCredentials(bookPaths, episode, draftSha, archiveDraftArtifacts = true) {
+function invalidateRepairCredentials(bookPaths, episode, draftSha, archiveDraftArtifacts = true, preserveCandidates = false) {
   const files = repairArtifactFiles(bookPaths, episode);
   const stamp = timestamp();
   const archived = [];
@@ -551,7 +634,7 @@ function invalidateRepairCredentials(bookPaths, episode, draftSha, archiveDraftA
   if (reusable) return archived;
   if (fs.existsSync(files.review)) archived.push(archiveRepairArtifact(files.review, bookPaths, episode, stamp));
   if (archiveDraftArtifacts) {
-    [files.checker, files.packet, files.candidates].forEach((file) => {
+    [files.checker, files.packet, ...(preserveCandidates ? [] : [files.candidates])].forEach((file) => {
       const target = archiveRepairArtifact(file, bookPaths, episode, stamp);
       if (target) archived.push(target);
     });
@@ -878,6 +961,7 @@ function diagnose(bookPaths) {
 
   if (!fs.existsSync(bookPaths.scriptDir)) return issues;
   const episodes = listEpisodes(bookPaths);
+  const validation = batchValidation(bookPaths.scriptDir);
   episodes.forEach((episode) => {
     const label = pad(episode);
     const status = progressParsed.statuses.get(episode)?.status;
@@ -887,12 +971,12 @@ function diagnose(bookPaths) {
     const manifest = path.join(bookPaths.scriptDir, `.第${label}集.manifest.json`);
     if (status === '已完成') {
       if (!fs.existsSync(formal)) issues.push({ level: 'ERROR', code: 'COMPLETED_WITHOUT_FORMAL', episode, message: `第${label}集标记已完成但正式剧本不存在` });
-      else if (!lockOk(bookPaths.scriptDir, episode)) issues.push({ level: 'ERROR', code: 'COMPLETED_WITHOUT_LOCK', episode, message: `第${label}集已完成但锁定校验失败` });
+      else if (validation.globalLockError || validation.lockErrorEpisodes.has(episode)) issues.push({ level: 'ERROR', code: 'COMPLETED_WITHOUT_LOCK', episode, message: `第${label}集已完成但锁定校验失败` });
     }
     if (fs.existsSync(formal)) {
-      const errors = contentErrors(formal);
-      if (errors.length > 0) {
-        issues.push({ level: 'ERROR', code: 'FORMAL_CONTENT_INVALID', episode, message: `第${label}集正式剧本内容校验失败：${errors.length}项错误；不能发布或视为完成` });
+      const errorCount = validation.contentErrorsByEpisode.get(episode) || 0;
+      if (errorCount > 0) {
+        issues.push({ level: 'ERROR', code: 'FORMAL_CONTENT_INVALID', episode, message: `第${label}集正式剧本内容校验失败：${errorCount}项错误；不能发布或视为完成` });
       }
       if (!fs.existsSync(manifest)) {
         issues.push({ level: 'ERROR', code: status === '已完成' ? 'MANIFEST_MISSING' : 'UNPUBLISHED_FORMAL_FILE', episode, message: `第${label}集正式剧本缺少发布manifest，疑似未通过发布器落盘` });
@@ -1349,7 +1433,26 @@ function commandRangePlan(bookPaths, args) {
   if (plan.summary.硬问题 > 0) process.exitCode = 1;
 }
 
-function buildPacket(bookPaths, episode) {
+function validationSnapshot(draftFile, payload) {
+  const warnings = (payload.reports || [])
+    .filter((item) => item.level === 'WARNING')
+    .map((item) => ({
+      id: item.id,
+      code: item.code,
+      location: item.location || '',
+      message: item.message || '',
+    }));
+  return {
+    validator_sha256: sha256File(VALIDATOR),
+    draft_sha256: sha256File(draftFile),
+    ok: payload.ok === true,
+    errors: payload.errors || 0,
+    warning_count: warnings.length,
+    warnings,
+  };
+}
+
+function buildPacket(bookPaths, episode, options = {}) {
   const parsed = readProgress(bookPaths.progress);
   const item = statusForEpisode(bookPaths, parsed, episode);
   if (!item.source_exists) throw new Error(`第${pad(episode)}集正文不存在：${item.source}`);
@@ -1363,7 +1466,11 @@ function buildPacket(bookPaths, episode) {
   const checker = findUp(bookPaths.book, path.join('.claude', 'agents', 'script-checker.md'));
   const specText = readTextIfExists(spec);
   const checkerText = readTextIfExists(checker);
-  return {
+  const acceptedSplit = publishedSceneSplitLock(bookPaths, episode);
+  const validation = item.draft_exists
+    ? (options.validation || validationSnapshot(item.draft, runValidatorJson(['--content-only', item.draft])))
+    : null;
+  const packet = {
     schema_version: 1,
     book: path.basename(bookPaths.book),
     episode,
@@ -1402,6 +1509,8 @@ function buildPacket(bookPaths, episode) {
       draft_sha256: item.draft_exists ? sha256Text(currentDraft) : '',
       candidates_exists: fs.existsSync(candidateFile),
       candidate_sha256: fs.existsSync(candidateFile) ? sha256File(candidateFile) : '',
+      validation,
+      accepted_scene_split: acceptedSplit,
       audit_entry: extractStateEntry(stateText, episode),
     },
     instructions: [
@@ -1410,14 +1519,55 @@ function buildPacket(bookPaths, episode) {
       '情绪逻辑直接融入场景描述和必要对白，不输出“情绪起点、触发信息、真实情绪、外在伪装、情绪锚点”等固定字段，不提前锁定非剧情必要的分镜细节。',
       '写作前如packet的source.sha256与当前正文不一致，必须重新prepare。',
       '提交Checker前如packet.current.draft_sha256与当前草稿不一致，必须重新运行write刷新packet。',
+      'packet.review_request由程序绑定五个输入SHA、warning索引、实际场数和边界；Checker只输出REVIEW_DECISION_JSON，以request_sha256绑定当前版本，不复制SHA和长warning id。',
+      'packet.current.validation.warnings是当前草稿确定性校验的权威warning清单；Checker按review_request.warning_ids索引逐项输出index/decision/reason，不得依据候选表猜warning、不得使用disposition字段。',
+      'current.accepted_scene_split是上一正式版本经Checker采纳的切分锁；当前候选表应明确继续采用或说明修订理由，Checker独立核对当前草稿是否落实，不得把历史结论当作自动PASS。',
       '每集仍必须执行Writer→Checker→修复→Checker复检→publish，packet不能替代Checker。',
       '正式发布只能通过story-script.js publish。',
     ],
   };
+  if (item.draft_exists && fs.existsSync(candidateFile) && validation) {
+    const selectedSceneCount = (currentDraft.match(/^【场景\d+】（约15秒）$/gmu) || []).length;
+    packet.review_request = buildScriptRequest({
+      episode,
+      source_sha256: packet.source.sha256,
+      script_sha256: packet.current.draft_sha256,
+      spec_sha256: packet.spec_sha256,
+      checker_rules_sha256: packet.checker_rules_sha256,
+      candidate_sha256: packet.current.candidate_sha256,
+      warning_ids: (validation.warnings || []).map((item) => item.id),
+      selected_scene_count: selectedSceneCount,
+    });
+  }
+  return packet;
 }
 
-function refreshPacket(bookPaths, episode) {
-  const packet = buildPacket(bookPaths, episode);
+function publishedSceneSplitLock(bookPaths, episode) {
+  const label = pad(episode);
+  const formal = path.join(bookPaths.scriptDir, `第${label}集.md`);
+  const manifestFile = path.join(bookPaths.scriptDir, `.第${label}集.manifest.json`);
+  if (!fs.existsSync(formal) || !fs.existsSync(manifestFile)) return null;
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  } catch (_) {
+    return null;
+  }
+  const decision = manifest && manifest.scene_count_decision;
+  if (manifest.status !== 'locked' || manifest.episode !== episode
+    || manifest.final_sha256 !== sha256File(formal)
+    || !decision || typeof decision !== 'object' || Array.isArray(decision)) return null;
+  return {
+    status: 'CHECKER_ACCEPTED',
+    final_sha256: manifest.final_sha256,
+    candidate_sha256: manifest.candidate_sha256 || '',
+    decision_sha256: sha256Text(JSON.stringify(decision)),
+    decision,
+  };
+}
+
+function refreshPacket(bookPaths, episode, options = {}) {
+  const packet = buildPacket(bookPaths, episode, options);
   const packetFile = path.join(bookPaths.scriptDir, `.第${pad(episode)}集.packet.json`);
   atomicWrite(packetFile, `${JSON.stringify(packet, null, 2)}\n`);
   return packetFile;
@@ -1489,7 +1639,7 @@ function commandWrite(bookPaths, args) {
 
   if (args.repair && repairEntry && repairEntry.draft_sha256 !== sha256File(draft)) {
     const currentDraftSha = sha256File(draft);
-    invalidateRepairCredentials(bookPaths, args.episode, currentDraftSha, true);
+    invalidateRepairCredentials(bookPaths, args.episode, currentDraftSha, true, true);
     withRepairLock(bookPaths, () => {
       const currentPlan = readRepairPlan(bookPaths);
       const currentEntry = currentPlan.episodes.find((item) => item.episode === args.episode);
@@ -1537,11 +1687,11 @@ function commandWrite(bookPaths, args) {
     console.log(`NEXT 执行 publish${args.repair ? '；修复队列会自动检查前集顺序' : ''}`);
     return;
   }
-  const packetFile = refreshPacket(bookPaths, args.episode);
-  appendRunLog(bookPaths.runLog, args.episode, 'DRAFT_READY', `草稿内容校验通过：${payload.warnings || 0}警告；已刷新${path.basename(packetFile)}；下一步调用 script-checker 并保存 review.json`);
+  const packetFile = refreshPacket(bookPaths, args.episode, { validation: validationSnapshot(draft, payload) });
+  appendRunLog(bookPaths.runLog, args.episode, 'DRAFT_READY', `草稿内容校验通过：${payload.warnings || 0}警告；已刷新${path.basename(packetFile)}；下一步调用 script-checker 保存原始checker.txt，再用 publish --checker-output 组装review.json`);
   console.log(`PASS 第${label}集草稿已通过确定性内容校验`);
   console.log(`PACKET 已刷新：${packetFile}`);
-  console.log(`NEXT 调用 script-checker，PASS 后保存 ${review}，再执行 publish`);
+  console.log(`NEXT 调用 script-checker，仅输出 REVIEW_DECISION_JSON 并保存原始checker.txt，再用 publish --checker-output 组装 ${review}`);
 }
 
 function commandExternalCheck(bookPaths, args) {
@@ -1575,7 +1725,12 @@ function commandExternalCheck(bookPaths, args) {
   process.stdout.write(result.stdout);
   process.stderr.write(result.stderr);
   if (result.status !== 0) {
-    appendRunLog(bookPaths.runLog, args.episode, 'EXTERNAL_CHECKER_FAILED', `${provider} 返回失败或未生成合法PASS凭证`);
+    const failureCode = checkerFailureCode(`${result.stdout}\n${result.stderr}`);
+    const failureMessage = (result.stderr || result.stdout || '')
+      .trim()
+      .replace(/^ERROR\s*/u, '')
+      .replace(new RegExp(`^${failureCode}[：:]?\\s*`, 'u'), '');
+    appendRunLog(bookPaths.runLog, args.episode, failureCode, `${provider}${failureMessage ? `：${failureMessage}` : ''}`);
     process.exitCode = result.status || 1;
     return;
   }
@@ -1839,6 +1994,19 @@ function commandPublishUnlocked(bookPaths, args) {
   requireSequentialTurn(bookPaths, args.episode, Boolean(repairEntryForTurn));
   const label = pad(args.episode);
   const review = args.review ? path.resolve(args.review) : path.join(bookPaths.scriptDir, `.第${label}集.review.json`);
+  const draft = path.join(bookPaths.scriptDir, `.第${label}集.draft.md`);
+  const packetFile = path.join(bookPaths.scriptDir, `.第${label}集.packet.json`);
+  if (fs.existsSync(packetFile) && fs.existsSync(draft)) {
+    const preflight = scriptReviewPreflight(bookPaths, args.episode, draft);
+    if (!preflight.ok) {
+      const message = `${preflight.code}：${preflight.reason}`;
+      setProgress(bookPaths.progress, args.episode, '阻塞');
+      appendRunLog(bookPaths.runLog, args.episode, 'PUBLISH_BLOCKED', message);
+      console.error(`ERROR ${message}`);
+      process.exitCode = 1;
+      return;
+    }
+  }
   if (args.checkerOutput) {
     const extraction = extractLatestReview(bookPaths, args, review);
     if (extraction.status !== 0) {
@@ -1851,8 +2019,20 @@ function commandPublishUnlocked(bookPaths, args) {
   } else if (normalizeWrappedReview(review)) {
     appendRunLog(bookPaths.runLog, args.episode, 'REVIEW_NORMALIZED', `已将外层REVIEW_ATTESTATION_JSON规范化为 ${path.basename(review)}`);
   }
+  if (!args.checkerOutput && fs.existsSync(review)) {
+    const blocker = fs.existsSync(draft) ? reviewPublishBlocker(bookPaths, args.episode, review, draft) : '';
+    if (blocker) {
+      expireStaleReview(bookPaths, args.episode, draft);
+      const message = `CHECKER_REVIEW_STALE：${blocker}；旧review已归档，请执行 resume-check 刷新packet（活动修复会自动使用 write --repair），再调用 script-checker 生成新的 REVIEW_DECISION_JSON`;
+      setProgress(bookPaths.progress, args.episode, '阻塞');
+      appendRunLog(bookPaths.runLog, args.episode, 'PUBLISH_BLOCKED', message);
+      console.error(`ERROR ${message}`);
+      process.exitCode = 1;
+      return;
+    }
+  }
   if (!fs.existsSync(review)) {
-    const message = `CHECKER_REVIEW_JSON_MISSING：缺少 ${path.basename(review)}；必须保存Checker输出中的 REVIEW_ATTESTATION_JSON，或使用 --checker-output 指向Checker原始输出`;
+    const message = `CHECKER_REVIEW_JSON_MISSING：缺少 ${path.basename(review)}；请执行 resume-check 刷新packet并完成Checker，保存 REVIEW_DECISION_JSON，或使用 --checker-output 指向Checker原始输出`;
     setProgress(bookPaths.progress, args.episode, '阻塞');
     appendRunLog(bookPaths.runLog, args.episode, 'PUBLISH_BLOCKED', message);
     console.error(`ERROR ${message}`);

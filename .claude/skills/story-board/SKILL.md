@@ -22,7 +22,7 @@ description: 将已审核的15秒分场剧本转换为可执行的AI视频分镜
 - **主 agent（Writer）**：读取素材、分析、写作、按检查意见修订和维护文件；不得自行宣布语义检查通过。
 - **两个 `storyboard-checker` 实例**：`MAPPING` 只读检查剧本到分镜的事件/台词映射和连续性；`VISUAL` 只读检查时长、镜头可执行性、格式和警告语义。`SCRIPT_MODE` 以已锁定剧本为唯一剧情依据，正文不参与忠实度门禁。
 
-在 Claude Code 中对同一份不可变草稿并发启动两个独立的 `Agent(subagent_type: "storyboard-checker")`，分别传入 `REVIEW_STAGE: MAPPING` 和 `REVIEW_STAGE: VISUAL`，显式使用前台运行、固定模型和同一集上下文，各自保存原始输出；本地 `merge-storyboard-stage-reviews.js` 只合并两份阶段凭证，不替代语义审查。API/超时等调用失败只重跑失败阶段；只要修复实际改变草稿SHA，两个阶段凭证都失效，必须两阶段复检。两阶段最终都必须整集PASS。
+在 Claude Code 中对同一份不可变草稿并发启动两个独立的 `Agent(subagent_type: "storyboard-checker")`，分别传入 `REVIEW_STAGE: MAPPING` 和 `REVIEW_STAGE: VISUAL`，显式使用前台运行、固定模型和同一集上下文，各自保存只含语义决定的 `STAGE_DECISION_JSON`；两阶段都必须绑定同一个 packet 的 `review_request.request_sha256`，本地 `merge-storyboard-stage-reviews.js` 再组装并合并正式阶段凭证，不替代语义审查。API/超时等调用失败只重跑失败阶段；只要修复实际改变草稿SHA或上游锁，两个阶段凭证都失效，必须两阶段复检。两阶段最终都必须整集PASS。
 
 每个阶段单次最多等待5分钟，最后一次工具调用或文本活动后180秒无新输出即终止；API解析失败、网络/网关错误、模型过载、子代理提前终止和超时都归为调用失败，不等同于内容FAIL。首次真实失败只允许用同一输入重试该阶段一次，保留另一阶段原始凭证；第二次仍失败才报告 `BLOCKED: storyboard-checker unavailable or non-returning at <STAGE>`。不得把调用层失败伪装成内容FAIL，也不得退化为主agent自写自审。
 
@@ -58,9 +58,9 @@ description: 将已审核的15秒分场剧本转换为可执行的AI视频分镜
 | `/story-board next-batch` | 返回固定三集批次、该批待处理集和当前唯一可处理集；自动跳过已完成或跳过集，遇到阻塞或上游剧本问题立即停止 |
 | `/story-board batch-status` | 查看当前批量调度计划、完成/跳过/待写/阻塞统计和下一批 |
 | `/story-board prepare 第X集` | 为单集生成轻量分镜任务包；SCRIPT_MODE包含剧本与衔接，PROSE_FALLBACK才包含正文 |
-| `/story-board publish 第X集` | 发布已通过Checker的草稿；正式分镜已存在时默认拒绝覆盖 |
-| `/story-board publish 第X集 --checker-output <file>` | 仅作为显式旧版单Checker兼容入口；正常新流程必须使用 `MAPPING` + `VISUAL` 阶段输出 |
-| `/story-board publish 第X集 --mapping-output <file> --visual-output <file>` | 始终优先合并本次两个独立审查阶段凭证；旧review先归档，外层同名包装自动规范化 |
+| `/story-board publish 第X集` | 发布已通过Checker的草稿；review因草稿、模式或上游输入变化过期时自动归档并提示 `resume-check → MAPPING/VISUAL`，活动修复由恢复入口自动使用 `write --repair`；正式分镜已存在时默认拒绝覆盖 |
+| `/story-board publish 第X集 --checker-output <file>` | 仅作为显式旧版单Checker兼容入口；正常新流程必须使用绑定 packet request 的 `MAPPING` + `VISUAL` 阶段 `STAGE_DECISION_JSON` |
+| `/story-board publish 第X集 --mapping-output <file> --visual-output <file>` | 校验两个阶段的同一 request 后组装并合并正式凭证；旧review先归档，外层同名包装自动规范化 |
 | `/story-board publish 第X集 --replace` | 用已通过Checker的新草稿覆盖正式分镜，先备份旧版；不能覆盖“跳过”状态 |
 | `/story-board cleanup --scope batch [--apply]` | 默认只预览；清理已锁定完成或跳过集的可再生成packet，不删除范围调度 |
 | `/story-board cleanup --scope range [--apply]` | 仅在整个规划范围完成后清理packet、范围规划和批量调度；未完成时确定性拒绝 |
@@ -128,7 +128,7 @@ node .claude/skills/story-board/scripts/story-board.js write --book "书名" --e
 
 5. 逐集执行 `write/prepare → Writer写入 .第XX集.draft.txt → write复验草稿 → MAPPING与VISUAL并发Checker → merge → publish → 复验`。只有Checker阶段FAIL且实际修改草稿时才重新write并复检；调用层失败只重跑失败阶段。只有当前集正式文件、manifest、完成进度、PASS状态和输入锁全部匹配后，调度器才放行下一集；不得并行写多集后统一补状态。正式 `第XX集.txt` 只能由 `publish` 从已PASS草稿生成；Writer不得直接创建或覆盖正式分镜文件。任务包只减少重复读取和整理成本，不能替代剧本阅读、Checker审查或发布锁。Writer必须按根 `分镜规范.md` 写清每镜核心事件、动作起止、必要轴线、声音类型和内容安全，不得只写“继续上一镜/动作承接上一镜”。
 6. 每集发布锁定成功后统一入口自动更新累计状态和 `00_分镜完成总结.md`，删除该集 `.packet.json`、阶段原始输出、review和草稿，历史正式稿收敛为最近1份。发布失败、阻塞或未锁定时保留恢复所需文件。整个规划范围完成后自动删除范围规划和批量调度；`cleanup` 只作为旧数据迁移或中断补清理入口。
-7. `range-plan/plan` 创建时对上游剧本执行完整锁校验并保存逐集快照；快照只绑定该集正文、正式剧本和manifest，不绑定会因其他集发布而变化的整份进度/状态文件，也不把后续规范升级当作旧剧本失锁。`prepare/write/publish` 在快照失效时回退完整上游校验。`write` 通过后必须刷新 packet 的草稿SHA、warning快照和上游锁信息。
+7. `range-plan/plan` 创建时对上游剧本执行完整锁校验并保存逐集快照；快照绑定该集正文、正式剧本、manifest及manifest中Checker已采纳的切分结论，不绑定会因其他集发布而变化的整份进度/状态文件，也不把后续规范升级当作旧剧本失锁。`prepare/write/publish` 在快照失效时回退完整上游校验。SCRIPT_MODE packet必须携带 `upstream_lock.accepted_scene_split`；分镜只核对当前草稿是否落实该场景边界，不重新裁判4-6或擅自改场数。`write` 通过后必须刷新 packet 的草稿SHA、warning快照和上游锁信息。
 8. 任一新处理集出现 `FAIL`、`BLOCKED`、`DURATION_CONFLICT`、`SCRIPT_DURATION_CONFLICT`、`SCRIPT_SCENE_SPLIT_REQUIRED`、`SOURCE_MISSING`、`SCRIPT_MISSING`、`SCRIPT_UNLOCKED`、`COMPLETED_WITHOUT_LOCK`、`FORMAL_WITH_PENDING_STATUS` 时停止整个长范围调度，并把失败集、原因和已完成批次告知用户。
 
 范围规划产物：
@@ -225,7 +225,7 @@ node .claude/skills/story-board/scripts/story-board.js write --book "书名" --e
 
 先按输入模式执行确定性校验，机械错误未清零时不得调用Checker。
 
-- `SCRIPT_MODE` 和 `PROSE_FALLBACK` 都先由Writer完成整集临时稿，再分别调用 `MAPPING` 与 `VISUAL` 阶段Checker；两份阶段凭证绑定同一草稿SHA。
+- `SCRIPT_MODE` 和 `PROSE_FALLBACK` 都先由Writer完成整集临时稿，再分别调用 `MAPPING` 与 `VISUAL` 阶段Checker；两份阶段决策绑定同一 packet request 和草稿SHA，不能复制或手动补SHA。
 - `MAPPING` 审事件/台词/人物/道具/跨场衔接；`VISUAL` 审15秒容量、镜头可执行性、轴线、景别、声音、格式和机械warning。两者职责不重叠，不重新审原著忠实度。
 - Checker返回 `FAIL` 时Writer一次性修复完整问题清单。同一问题连续两轮仍失败时返回 `BLOCKED: REPEATED_REPAIR_FAILURE`。Checker必须核对表演的剧本依据、景别可见性、真实情绪与外在掩饰的连续性，以及多人、战斗和高信息量对白中的表演负载。
 - 全部检查通过后再次运行确定性校验；任一步失败都不得生成正式文件。
@@ -242,7 +242,7 @@ node .claude/skills/story-board/scripts/validate-storyboard.js "书名/分镜稿
 node .claude/skills/story-board/scripts/validate-storyboard.js "书名/分镜稿/.第XX集.draft.txt" --from-prose --json
 ```
 
-验证失败时由 Writer 修复，并重新运行受影响的阶段；草稿SHA或上游输入变化后两阶段必须重新绑定。重新执行 `write/resume-check` 时自动归档不匹配的最终review，并复用仍与当前输入匹配的阶段输出；不得手工删除后补SHA。`SCRIPT_MODE` 提交正式剧本、分镜草稿、规范和Checker规则SHA，不提交正文作为忠实度依据；`PROSE_FALLBACK` 才提交正文SHA。两个阶段都PASS后运行 `merge-storyboard-stage-reviews.js` 生成最终凭证；无 `ERROR` 且所有 `WARNING` 已由VISUAL判断后，才能统一入口发布。
+验证失败时由 Writer 修复，并重新运行受影响的阶段；草稿SHA或上游输入变化后两阶段必须重新绑定。重新执行 `write/resume-check` 时自动归档不匹配的最终review，并复用仍与当前输入匹配的阶段输出；不得手工删除后补SHA。`SCRIPT_MODE` 提交正式剧本、分镜草稿、规范和Checker规则SHA，不提交正文作为忠实度依据；`PROSE_FALLBACK` 才提交正文SHA。两个阶段都PASS后运行 `merge-storyboard-stage-reviews.js`，由本地工具根据 request 组装最终凭证；无 `ERROR` 且所有 `WARNING` 已由VISUAL判断后，才能统一入口发布。
 
 ```powershell
 node .claude/skills/story-board/scripts/story-board.js publish --book "书名" --episode X --mapping-output "书名/分镜稿/.第XX集.mapping-checker.txt" --visual-output "书名/分镜稿/.第XX集.visual-checker.txt"
