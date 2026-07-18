@@ -1,0 +1,6 @@
+interface:
+  display_name: "漫剧资产图生成"
+  short_description: "从分镜脚本批量规划并生成角色、场景、道具等资产图"
+  default_prompt: "Use $manju-asset-generator to generate storyboard-based asset images for the selected episode range."
+policy:
+  allow_implicit_invocation: true
